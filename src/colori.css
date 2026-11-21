@@ -1,0 +1,97 @@
+/* Colori del design system «Portale per condomini»: verde #2E6B5E e terracotta #C8623A con i colori di contorno.
+   Il verde fa la struttura e le azioni; il terracotta (--accento) è un solo dettaglio caldo per schermata; l'ocra
+   (--avviso) segna ciò che è da completare o da decidere; il mattone (--neg) avvisi ed errori. */
+:root {
+  --sfondo: #eef4f1;          /* nebbia (verde-50) */
+  --carta: #ffffff;
+  --testo: #1e2b2f;           /* inchiostro (ardesia-900) */
+  --tenue: #5b6c73;           /* ardesia-600 */
+  --bordo: #cfd7db;           /* ardesia-200: campi e separazioni */
+  --linea: #e4ebee;           /* ardesia-100: righe delle tabelle e bordi dei riquadri */
+  --primario: #2e6b5e;        /* verde ufficiale (verde-600) */
+  --primario-forte: #24524a;  /* verde notte (verde-700): titoli, numeri, tasti sotto il mouse */
+  --su-primario: #ffffff;
+  --accento: #c8623a;         /* terracotta ufficiale (terracotta-500) */
+  --accento-testo: #823c20;   /* terracotta-700, per il testo piccolo */
+  --secondario: #8db3a5;      /* salvia (salvia-400) */
+  --neg: #a8433a;             /* mattone (mattone-600) */
+  --pos: #2e6b5e;
+  --avviso: #67542a;          /* ocra-700, come testo */
+  --avviso-bordo: #e9b949;    /* ocra (ocra-300) */
+  --avviso-sfondo: #fff8eb;   /* ocra-50 */
+  --focus: #a24d2c;           /* terracotta-600 */
+  --barra: #24524a;           /* verde notte: la barra in alto e l'accesso */
+  --su-barra: #ffffff;
+  --marchio: #c8623a;         /* il cerchio con la casa, uguale nei due temi */
+  --riga: color-mix(in srgb, var(--primario) 7%, var(--carta));     /* testate e righe alterne */
+  --sorvolo: color-mix(in srgb, var(--primario) 11%, var(--carta)); /* riga sotto il mouse */
+  --neg-sfondo: color-mix(in srgb, var(--neg) 9%, var(--carta));
+  --ombra: 0 1px 2px rgb(30 43 47 / 0.06), 0 6px 20px -8px rgb(30 43 47 / 0.14);
+  --ombra-alta: 0 18px 50px -16px rgb(4 42 35 / 0.45);
+  --raggio: 14px;
+  --raggio-campo: 10px;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  --font-titoli: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  --icona-casa: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 3.2 2.5 11.3h2.8v9.2h5.2v-5.8h3v5.8h5.2v-9.2h2.8z'/%3E%3C/svg%3E");
+  color-scheme: light dark;
+}
+/* Tema: «sistema» (nessun attributo su <html>) segue il dispositivo; app.js mette data-tema="chiaro" o "scuro"
+   quando lo si sceglie dal selettore in alto a destra. */
+:root[data-tema="chiaro"] { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="chiaro"]) {
+    --sfondo: #131b1e;          /* ardesia-950 */
+    --carta: #1e2b2f;           /* ardesia-900 */
+    --testo: #f1f6f9;           /* ardesia-50 */
+    --tenue: #b3bec2;           /* ardesia-300 */
+    --bordo: #47555b;           /* ardesia-700 */
+    --linea: #344045;           /* ardesia-800 */
+    --primario: #9cbcb4;        /* verde-300 */
+    --primario-forte: #bdd6cf;  /* verde-200 */
+    --su-primario: #131b1e;
+    --accento: #de8462;         /* terracotta-400 */
+    --accento-testo: #f4a689;   /* terracotta-300 */
+    --neg: #e9a9a0;             /* mattone-300 */
+    --pos: #9cbcb4;
+    --avviso: #e9b949;          /* ocra-300 */
+    --avviso-bordo: #c69e41;    /* ocra-400 */
+    --avviso-sfondo: #332b1a;   /* ocra-900 */
+    --focus: #f4a689;           /* terracotta-300 */
+    --barra: #113f36;           /* verde-800 */
+    --su-barra: #f1f6f9;
+    --ombra: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px -8px rgb(0 0 0 / 0.5);
+    --ombra-alta: 0 18px 50px -16px rgb(0 0 0 / 0.7);
+  }
+}
+:root[data-tema="scuro"] {
+  color-scheme: dark;
+  --sfondo: #131b1e;          /* ardesia-950 */
+  --carta: #1e2b2f;           /* ardesia-900 */
+  --testo: #f1f6f9;           /* ardesia-50 */
+  --tenue: #b3bec2;           /* ardesia-300 */
+  --bordo: #47555b;           /* ardesia-700 */
+  --linea: #344045;           /* ardesia-800 */
+  --primario: #9cbcb4;        /* verde-300 */
+  --primario-forte: #bdd6cf;  /* verde-200 */
+  --su-primario: #131b1e;
+  --accento: #de8462;         /* terracotta-400 */
+  --accento-testo: #f4a689;   /* terracotta-300 */
+  --neg: #e9a9a0;             /* mattone-300 */
+  --pos: #9cbcb4;
+  --avviso: #e9b949;          /* ocra-300 */
+  --avviso-bordo: #c69e41;    /* ocra-400 */
+  --avviso-sfondo: #332b1a;   /* ocra-900 */
+  --focus: #f4a689;           /* terracotta-300 */
+  --barra: #113f36;           /* verde-800 */
+  --su-barra: #f1f6f9;
+  --ombra: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px -8px rgb(0 0 0 / 0.5);
+  --ombra-alta: 0 18px 50px -16px rgb(0 0 0 / 0.7);
+}
+
+/* selettore del tema in alto a destra: sistema, chiaro, scuro */
+.tema { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.18); }
+.tema button { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; cursor: pointer; color: color-mix(in srgb, var(--su-barra) 78%, transparent); transition: background-color 0.15s, color 0.15s; }
+.tema button:hover { background: rgb(255 255 255 / 0.12); color: var(--su-barra); }
+.tema button[aria-pressed="true"] { background: var(--su-barra); color: var(--barra); }
+.tema button:focus-visible { outline: 2px solid var(--su-barra); outline-offset: 1px; }
+.tema svg { width: 1rem; height: 1rem; }

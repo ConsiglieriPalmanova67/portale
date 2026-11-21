@@ -82,6 +82,30 @@ if (typeof ResizeObserver === 'function') {
   new ResizeObserver(() => document.documentElement.style.setProperty('--altezza-barra', `${barra.offsetHeight}px`)).observe(barra);
 }
 
+// Tema chiaro o scuro, dal selettore in alto a destra. Si parte sempre da quello del sistema: la scelta vale solo
+// finché la scheda resta aperta (anche ricaricando la pagina), poi si torna al sistema. «sistema» = nessun attributo,
+// e decide prefers-color-scheme in stili.css.
+const TEMI = ['sistema', 'chiaro', 'scuro'];
+function applicaTema(tema) {
+  if (tema === 'sistema') delete document.documentElement.dataset.tema;
+  else document.documentElement.dataset.tema = tema;
+  for (const bottone of document.querySelectorAll('#tema button[data-tema]')) {
+    bottone.setAttribute('aria-pressed', String(bottone.dataset.tema === tema));
+  }
+}
+let temaIniziale = 'sistema';
+try {
+  const salvato = sessionStorage.getItem('tema');
+  if (TEMI.includes(salvato)) temaIniziale = salvato;
+} catch { /* senza sessionStorage (navigazione privata bloccata) si resta sul sistema */ }
+applicaTema(temaIniziale);
+$('#tema').addEventListener('click', (evento) => {
+  const bottone = evento.target.closest('button[data-tema]');
+  if (!bottone || !TEMI.includes(bottone.dataset.tema)) return;
+  applicaTema(bottone.dataset.tema);
+  try { sessionStorage.setItem('tema', bottone.dataset.tema); } catch { /* la scelta vale per questa pagina */ }
+});
+
 function mostra(vista) {
   for (const id of ['vista-accesso', 'vista-attesa', 'vista-app']) $(`#${id}`).hidden = id !== vista;
 }
