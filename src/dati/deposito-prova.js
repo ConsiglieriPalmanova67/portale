@@ -15,13 +15,15 @@ const PREDEFINITI = {
   deleghe: () => ({ amministratore: false, ora_registrazione: new Date().toISOString() }),
   verbali: () => ({ stato: 'bozza' }),
   todo: () => ({ stato: 'aperto' }),
-  documenti: () => ({ anno: null, data_documento: null, assemblea_id: null, nome_file: null, note: null, creato_il: new Date().toISOString() }),
+  documenti: () => ({ anno: null, data_documento: null, assemblea_id: null, nome_file: null, note: null, fornitore_id: null, creato_il: new Date().toISOString() }),
+  fornitori: () => ({ tipi_intervento: [], stato: 'in_servizio', principale_id: null }),
   partite_terzi: () => ({ controparte: null, protocollo: null }),
   estrazioni: () => ({ tipo: 'fascicolo_rendiconto', stato: 'indice', modello: null, pagine: null, mappa: null, correzioni: {}, token_ingresso: 0, token_uscita: 0, creato_il: new Date().toISOString() }),
   estrazioni_blocchi: () => ({ parte: null, stato: 'in_attesa', dati: null, errore: null, tentativi: 0, token_ingresso: 0, token_uscita: 0 }),
 };
 
 const UNICI = {
+  fornitori: [['denominazione']],
   teste_assemblea: [['assemblea_id', 'chiave']],
   punti_odg: [['assemblea_id', 'ordine']],
   presenze: [['assemblea_id', 'testa_id']],
@@ -34,7 +36,8 @@ const UNICI = {
 
 // colonna → valori ammessi (i vincoli "check" del database)
 const AMMESSI = {
-  documenti: { tipo: ['rendiconto', 'preventivo', 'riparto', 'verbale', 'convocazione', 'regolamento', 'comunicazione', 'altro'] },
+  documenti: { tipo: ['rendiconto', 'preventivo', 'riparto', 'verbale', 'convocazione', 'regolamento', 'comunicazione', 'fattura', 'contratto', 'altro'] },
+  fornitori: { stato: ['in_servizio', 'da_recuperare', 'da_verificare'] },
   // vuota = etichetta ricavata dal collegamento all'assemblea (vedi etichettaTodo)
   todo: { etichetta: [null, undefined, 'segnalazione', 'deliberato'] },
   stato_patrimoniale: { lato: ['attivita', 'passivita'] },

@@ -3,7 +3,7 @@
 // Nell'elenco compaiono anche, in sola lettura, le convocazioni delle assemblee e i verbali con un file:
 // restano gestiti dalle loro pagine, ma l'archivio è il punto unico in cui trovarli.
 import { deposito } from '../dati/client.js';
-import { ARCHIVIO_DOCUMENTI, TIPI_DOCUMENTO, CATEGORIE_DOCUMENTO, LIMITE_FILE, ePdf, percorsoDocumento, archivioUnico, filtraArchivio, quadroPerAnno, assembleaDi } from '../dati/documenti.js';
+import { ARCHIVIO_DOCUMENTI, TIPI_DOCUMENTO, TIPI_DEI_FORNITORI, CATEGORIE_DOCUMENTO, LIMITE_FILE, ePdf, percorsoDocumento, archivioUnico, filtraArchivio, quadroPerAnno, assembleaDi } from '../dati/documenti.js';
 import { esc, data } from '../ui/html.js';
 import { creaEsecutore, estensione } from '../ui/esegui.js';
 import { titoloAssemblea, conferma, apriFile } from './assemblea/comuni.js';
@@ -19,8 +19,9 @@ const scelte = (voci, scelta) => voci.map(([valore, nome]) => `<option value="${
 // `estrazioni`: quelle del documento (null se l'estrazione dei dati non è disponibile).
 function voceDocumento(v, estrazioni) {
   const chiave = esc(v.chiave);
-  // per convocazioni e verbali l'azione (crea l'assemblea, crea i to-do) sta accanto all'etichetta della scheda
-  const azione = ['convocazione', 'verbale'].includes(v.tipo) ? '' : azioneEstrazione(v.documento, estrazioni, v.chiave);
+  // per convocazioni e verbali l'azione (crea l'assemblea, crea i to-do) sta accanto all'etichetta della scheda;
+  // fatture e contratti dei fornitori non sono fascicoli di rendiconto: niente estrazione dei dati
+  const azione = ['convocazione', 'verbale', ...TIPI_DEI_FORNITORI].includes(v.tipo) ? '' : azioneEstrazione(v.documento, estrazioni, v.chiave);
   const dettagli = [v.data ? data(v.data) : '', v.note ?? ''].filter(Boolean);
   return `
     <div class="doc-voce">
@@ -34,7 +35,7 @@ function voceDocumento(v, estrazioni) {
 }
 const cella = (elenco, vuota, estrazioni) => (elenco.length ? elenco.map((v) => voceDocumento(v, estrazioni(v))).join('') : `<span class="nota">${vuota}</span>`);
 // i documenti che non sono né bilancio né assemblea: una scheda per tipo
-const TITOLI_ALTRI = { regolamento: 'Regolamento', comunicazione: 'Comunicazioni' };
+const TITOLI_ALTRI = { regolamento: 'Regolamento', comunicazione: 'Comunicazioni', fattura: 'Fatture dei fornitori', contratto: 'Contratti dei fornitori' };
 
 // categoria: la sezione del menu (#/documenti/<categoria>, vedi CATEGORIE_DOCUMENTO); assente = tutti i documenti.
 export async function documenti(stato, contenitore, categoria) {
@@ -135,7 +136,7 @@ export async function documenti(stato, contenitore, categoria) {
           <input type="file" name="file" accept="application/pdf,.pdf" ${doc ? '' : 'required'}></label>
         <p class="avviso largo" id="doc-peso" role="status" hidden></p>
         <label class="largo">Titolo <input type="text" name="titolo" required value="${esc(v.titolo)}" placeholder="Per esempio: Rendiconto consuntivo 2025"></label>
-        <label>Tipo <select name="tipo">${scelte(Object.entries(TIPI_DOCUMENTO), v.tipo)}</select></label>
+        <label>Tipo <select name="tipo">${scelte(Object.entries(TIPI_DOCUMENTO).filter(([t]) => !TIPI_DEI_FORNITORI.includes(t) || t === doc?.tipo), v.tipo)}</select></label>
         <label>Anno <input type="number" name="anno" min="1900" max="2100" step="1" value="${esc(v.anno)}" placeholder="Facoltativo"></label>
         <label>Data del documento <input type="date" name="data_documento" min="1900-01-01" max="2100-12-31" value="${esc(v.data_documento)}"></label>
         <label>Assemblea collegata <select name="assemblea_id">${scelte([['', 'Nessuna'], ...d.assemblee.map((a) => [a.id, titoloAssemblea(a)])], v.assemblea_id)}</select></label>

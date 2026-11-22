@@ -46,9 +46,21 @@ function contabilitaProva() {
     { id: 'c6', gruppo: 'RISCALDAMENTO TORRE 1', sottoconto: 'GAS', tabella_id: T_TORRE_1 },
     { id: 'c7', gruppo: 'SPESE GENERALI', sottoconto: 'VIDEOSORVEGLIANZA', tabella_id: T_GENERALI },
   ];
+  // f5 è la stessa ditta di f1, scritta diversamente in un rendiconto: nella scheda di f1 i pagamenti si sommano
+  const scheda = (campi) => ({
+    ragione_sociale: null, partita_iva: null, codice_fiscale: null, indirizzo: null, telefono: null, telefono_emergenza: null, email: null,
+    pec: null, referente: null, iban: null, settore: null, tipi_intervento: [], stato: 'in_servizio', data_inizio: null, data_fine: null,
+    scadenza_contratto: null, note: null, principale_id: null, ...campi,
+  });
   const fornitori = [
-    { id: 'f1', denominazione: 'PULITO ESEMPIO S.N.C.' }, { id: 'f2', denominazione: 'ASCENSORI DI PROVA S.P.A.' },
-    { id: 'f3', denominazione: 'GAS FINTO S.R.L.' }, { id: 'f4', denominazione: 'ASSICURAZIONI ESEMPIO S.P.A.' },
+    scheda({ id: 'f1', denominazione: 'PULITO ESEMPIO S.N.C.', ragione_sociale: 'Pulito Esempio snc', partita_iva: '01234567890',
+      indirizzo: 'Via di Prova 1, Milano', telefono: '02 0000 0001', telefono_emergenza: '333 000 0001', email: 'info@pulito-esempio.example',
+      referente: 'Sig. Esempio', tipi_intervento: ['pulizie', 'custode'], data_inizio: '2019-01-01', note: 'Ditta di fantasia della modalità prova.' }),
+    scheda({ id: 'f2', denominazione: 'ASCENSORI DI PROVA S.P.A.', tipi_intervento: ['ascensori'], stato: 'da_verificare',
+      telefono_emergenza: '800 000 000', scadenza_contratto: '2027-06-30' }),
+    scheda({ id: 'f3', denominazione: 'GAS FINTO S.R.L.', tipi_intervento: ['luce_gas'], data_inizio: '2018-01-01', data_fine: '2025-12-31' }),
+    scheda({ id: 'f4', denominazione: 'ASSICURAZIONI ESEMPIO S.P.A.', stato: 'da_recuperare' }),
+    scheda({ id: 'f5', denominazione: 'PULITO ESEMPIO SNC', principale_id: 'f1' }),
   ];
   const spesa = (id, esercizio_id, conto_id, descrizione, fornitore_id, importo) =>
     ({ id, esercizio_id, conto_id, protocollo: id.toUpperCase(), descrizione, fornitore_id, numero_fattura: null, data_fattura: null, data_pagamento: null, importo });
@@ -60,7 +72,7 @@ function contabilitaProva() {
     // 2024: preventivo 11.900,00 — consuntivo 12.376,05
     ...preventivo('es-2024-prev', 'pv24', { c1: '-2300.00', c2: '-500.00', c4: '-1800.00', c3: '-900.00', c5: '-400.00', c6: '-6000.00' }),
     spesa('sp24-1', 'es-2024', 'c1', 'Pulizia scale primo semestre', 'f1', '-1150.00'),
-    spesa('sp24-2', 'es-2024', 'c1', 'Pulizia scale secondo semestre', 'f1', '-1180.00'),
+    spesa('sp24-2', 'es-2024', 'c1', 'Pulizia scale secondo semestre', 'f5', '-1180.00'),
     spesa('sp24-3', 'es-2024', 'c2', 'Taglio del prato e potature', null, '-450.00'),
     spesa('sp24-4', 'es-2024', 'c4', 'Polizza globale fabbricati', 'f4', '-1800.00'),
     spesa('sp24-5', 'es-2024', 'c3', 'Canone manutenzione ascensore', 'f2', '-880.00'),

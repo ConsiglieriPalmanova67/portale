@@ -96,6 +96,8 @@ export function assembleeProva(anagrafica, tabelle) {
     documento('doc-rendiconto-2025', 'Rendiconto consuntivo 2025', 'rendiconto', 2025, '2026-03-15', 'asm-prova', 'Documento di esempio: all\'ordine del giorno della prossima assemblea.'),
     documento('doc-preventivo-2026', 'Preventivo 2026', 'preventivo', 2026, '2026-03-15', 'asm-prova'),
     documento('doc-regolamento', 'Regolamento di condominio', 'altro', null, null, null),
+    // una fattura del fornitore di prova f1 (vedi dati-prova.js): si vede nella sua scheda e in Documenti
+    { ...documento('doc-fattura-f1-2025', 'Fattura pulizie dicembre 2025', 'fattura', 2025, '2025-12-31', null), fornitore_id: 'f1' },
     // l'unico PDF vero dell'archivio di prova: il fascicolo di fantasia da cui provare l'estrazione dei dati
     { ...documento('doc-fascicolo-2026', 'Fascicolo del rendiconto 2026 (di fantasia)', 'rendiconto', 2026, '2027-03-10', null, 'PDF di esempio: da qui si prova «Estrai i dati».'),
       file_path: '2026/doc-fascicolo-2026.pdf', nome_file: 'fascicolo-2026-esempio.pdf' },
@@ -112,6 +114,7 @@ export function fileProva() {
     'documenti/2025/doc-rendiconto-2025.txt': finto('Rendiconto consuntivo 2025'),
     'documenti/2026/doc-preventivo-2026.txt': finto('Preventivo 2026'),
     'documenti/senza-anno/doc-regolamento.txt': finto('Regolamento di condominio'),
+    'documenti/2025/doc-fattura-f1-2025.txt': finto('Fattura pulizie dicembre 2025'),
     'verbali/convocazioni/asm-prova.pdf': finto('Convocazione dell\'assemblea del 20 novembre 2026'),
     'verbali/convocazioni/asm-2025.pdf': finto('Convocazione dell\'assemblea del 20 maggio 2025'),
     'verbali/asm-2025/verb-2025.txt': finto('Verbale dell\'assemblea del 20 maggio 2025'),

@@ -15,6 +15,8 @@ import { todo } from './todo.js';
 import { documenti } from './documenti.js';
 import { delibere } from './delibere.js';
 import { estrazione } from './estrazione/pagina.js';
+import { paginaFornitori } from './fornitori.js';
+import { schedaFornitore } from './fornitore.js';
 import { CATEGORIE_DOCUMENTO } from '../dati/documenti.js';
 
 const $ = (selettore) => document.querySelector(selettore);
@@ -28,6 +30,8 @@ const PAGINE = {
   // #/condomini/<id del soggetto>: la scheda di un condomino
   condomini: (c, parametro) => (parametro ? schedaCondomino(stato, c, parametro) : elencoTeste(stato, c)),
   teste: (c) => elencoTeste(stato, c),
+  // #/fornitori/<id del fornitore> oppure #/fornitori/nuovo
+  fornitori: (c, parametro) => (parametro ? schedaFornitore(stato, c, parametro) : paginaFornitori(stato, c)),
   // #/millesimi/<tabella>: le unità immobiliari che partecipano a quella tabella
   millesimi: (c, parametro) => elencoUnita(stato, c, { tabella: parametro }),
   // #/contabilita/<anno>/<scheda>
@@ -52,7 +56,7 @@ const VOCE_MENU = { millesimi: 'unita', deleghe: 'assemblee', estrazione: 'docum
 // Il menu per macrotemi. Ogni voce porta alla sua prima sezione; quando le sezioni sono più d'una compaiono sotto,
 // nella seconda riga. Una sezione è [indirizzo dopo "#/", nome].
 const MENU = [
-  { nome: 'Anagrafica', sezioni: [['unita', 'Unità immobiliari'], ['teste', 'Condomini']] },
+  { nome: 'Anagrafica', sezioni: [['unita', 'Unità immobiliari'], ['teste', 'Condomini'], ['fornitori', 'Fornitori']] },
   { nome: 'Contabilità', sezioni: [['contabilita', 'Contabilità']] },
   { nome: 'Documenti', sezioni: [['documenti', 'Tutti'], ...Object.entries(CATEGORIE_DOCUMENTO).map(([chiave, c]) => [`documenti/${chiave}`, c.nome])] },
   { nome: 'Consiglio', sezioni: [['consiglio', 'Consiglio']] },

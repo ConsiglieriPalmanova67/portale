@@ -134,6 +134,7 @@ details .scorri { border: 0; border-top: 1px solid var(--linea); border-radius: 
 .modulo .errore:empty { display: none; }
 .modulo fieldset { border: 1px solid var(--linea); border-radius: var(--raggio-campo); display: grid; gap: 0.5rem; padding: 0.6rem 0.8rem; margin: 0; }
 .modulo fieldset legend { font-size: 0.9rem; padding: 0 0.3rem; }
+.modulo fieldset.caselle { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
 .modulo label.scelta, .interruttore { display: flex; align-items: center; gap: 0.4rem; }
 textarea { width: 100%; resize: vertical; }
 input[type="checkbox"], input[type="radio"] { min-height: 0; width: 1.15rem; height: 1.15rem; padding: 0; accent-color: var(--primario); }

@@ -7,8 +7,11 @@ const ARCHIVIO_VERBALI = 'verbali';
 
 export const TIPI_DOCUMENTO = {
   rendiconto: 'Rendiconto consuntivo', preventivo: 'Rendiconto preventivo', riparto: 'Riparto', verbale: 'Verbale', convocazione: 'Convocazione',
-  regolamento: 'Regolamento', comunicazione: 'Comunicazione', altro: 'Altro',
+  regolamento: 'Regolamento', comunicazione: 'Comunicazione', fattura: 'Fattura', contratto: 'Contratto', altro: 'Altro',
 };
+
+// Fatture e contratti si caricano dalla scheda del fornitore (hanno `fornitore_id`), non dal modulo di Documenti.
+export const TIPI_DEI_FORNITORI = ['fattura', 'contratto'];
 
 // Le sezioni della pagina Documenti (#/documenti/<categoria>): ognuna mostra solo i suoi tipi.
 export const CATEGORIE_DOCUMENTO = {
