@@ -6,7 +6,7 @@ import { schedaCondomino } from './condomino.js';
 import { letturaVerbale } from './lettura-verbale.js';
 import { elencoTeste } from './teste.js';
 import { contabilita } from './contabilita.js';
-import { consiglio } from './consiglio.js';
+import { rappresentanti } from './consiglio.js';
 import { elencoAssemblee } from './assemblea/elenco.js';
 import { dettaglioAssemblea } from './assemblea/dettaglio.js';
 import { archivioDeleghe } from './archivio-deleghe.js';
@@ -40,7 +40,10 @@ const PAGINE = {
   documenti: (c, parametro) => documenti(stato, c, parametro),
   // #/estrazione/<id dell'estrazione>/<scheda della revisione>
   estrazione: (c, parametro, scheda) => estrazione(stato, c, parametro, scheda),
-  consiglio: (c) => consiglio(stato, c),
+  amministratore: (c) => rappresentanti(stato, c, 'amministratore'),
+  consiglieri: (c) => rappresentanti(stato, c, 'consiglieri'),
+  // il vecchio indirizzo della scheda Consiglio (link e segnalibri salvati) porta ai consiglieri
+  consiglio: (c) => rappresentanti(stato, c, 'consiglieri'),
   // #/lettura-verbale/<id dell'estrazione>: dal verbale a esiti, to-do e nomine
   'lettura-verbale': (c, parametro) => letturaVerbale(stato, c, parametro),
   assemblee: (c, parametro, scheda) => (parametro ? dettaglioAssemblea(stato, c, parametro, scheda) : elencoAssemblee(stato, c)),
@@ -51,7 +54,7 @@ const PAGINE = {
   todo: (c, parametro, punto) => todo(stato, c, parametro, punto),
 };
 // Pagine senza voce propria nel menu: si accende quella da cui si raggiungono.
-const VOCE_MENU = { millesimi: 'unita', deleghe: 'assemblee', estrazione: 'documenti', condomini: 'teste', 'lettura-verbale': 'documenti' };
+const VOCE_MENU = { millesimi: 'unita', deleghe: 'assemblee', estrazione: 'documenti', condomini: 'teste', 'lettura-verbale': 'documenti', consiglio: 'consiglieri' };
 
 // Il menu per macrotemi. Ogni voce porta alla sua prima sezione; quando le sezioni sono più d'una compaiono sotto,
 // nella seconda riga. Una sezione è [indirizzo dopo "#/", nome].
@@ -59,7 +62,7 @@ const MENU = [
   { nome: 'Anagrafica', sezioni: [['unita', 'Unità immobiliari'], ['teste', 'Condomini'], ['fornitori', 'Fornitori']] },
   { nome: 'Contabilità', sezioni: [['contabilita', 'Contabilità']] },
   { nome: 'Documenti', sezioni: [['documenti', 'Tutti'], ...Object.entries(CATEGORIE_DOCUMENTO).map(([chiave, c]) => [`documenti/${chiave}`, c.nome])] },
-  { nome: 'Consiglio', sezioni: [['consiglio', 'Consiglio']] },
+  { nome: 'Rappresentanti', sezioni: [['amministratore', 'Amministratore'], ['consiglieri', 'Consiglieri']] },
   { nome: 'Assemblea', sezioni: [['assemblee', 'Storico assemblee'], ['delibere', 'Delibere'], ['verbali', 'Verbali']] },
   { nome: 'Punti aperti', sezioni: [['todo', 'Punti aperti']] },
 ];

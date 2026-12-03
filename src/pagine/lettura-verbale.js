@@ -97,7 +97,7 @@ export async function letturaVerbale(stato, contenitore, id) {
       const fatto = estrazione.correzioni?.registrato ?? [];
       $('#lv-corpo').innerHTML = `<p class="avviso fatto">Il verbale è stato letto e registrato.</p>
         ${fatto.length ? `<ul>${fatto.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-        <p><a href="#/todo">Vai ai to-do</a> · <a href="#/consiglio">Vai al Consiglio</a> · <a href="#/assemblee/${encodeURIComponent(assemblea.id)}">Vai all'assemblea</a></p>`;
+        <p><a href="#/todo">Vai ai to-do</a> · <a href="#/amministratore">Vai all'amministratore</a> · <a href="#/consiglieri">Vai ai consiglieri</a> · <a href="#/assemblee/${encodeURIComponent(assemblea.id)}">Vai all'assemblea</a></p>`;
       return;
     }
     if (blocco?.stato !== 'fatto') {

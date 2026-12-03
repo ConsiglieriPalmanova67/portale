@@ -1,5 +1,6 @@
-// Consiglio: i consiglieri con i loro contatti e lo storico degli incarichi dell'amministratore, con dati fiscali
-// e contatti. Le modifiche si fanno qui, una scheda per volta; dopo il salvataggio si ricaricano i dati.
+// Rappresentanti del condominio, una sezione per pagina (#/amministratore, #/consiglieri): lo storico degli incarichi
+// dell'amministratore, con dati fiscali, contatti e collaboratori dello studio, e i consiglieri con i loro contatti.
+// Le modifiche si fanno qui, una scheda per volta; dopo il salvataggio si ricaricano i dati.
 import { esc, data, linkCondomino, linkEmail } from '../ui/html.js';
 import { deposito, caricaDati, sessioneCorrente } from '../dati/client.js';
 import { costruisciModello } from '../dati/modello.js';
@@ -100,11 +101,15 @@ function valori(form) {
   };
 }
 
-export function consiglio(stato, contenitore) {
+const SEZIONI = ['amministratore', 'consiglieri'];
+
+// sezione: 'amministratore' oppure 'consiglieri'
+export function rappresentanti(stato, contenitore, sezione) {
+  if (!SEZIONI.includes(sezione)) throw new Error(`Rappresentanti: sezione sconosciuta (${sezione}).`);
   // i gestori stanno su un riquadro della pagina, non sul contenitore comune: cambiando pagina spariscono con lui
-  contenitore.innerHTML = '<div id="consiglio-pagina"></div>';
-  const pagina = contenitore.querySelector('#consiglio-pagina');
-  let aperto = null; // 'consigliere:<id>' | 'consigliere:nuovo' | 'amministratore:<id>' | 'amministratore:nuovo'
+  contenitore.innerHTML = '<div id="rappresentanti-pagina"></div>';
+  const pagina = contenitore.querySelector('#rappresentanti-pagina');
+  let aperto = null; // 'consigliere:<id>' | 'consigliere:nuovo' | 'amministratore:<id>' | 'amministratore:nuovo' | 'referente:…'
   // per il modulo del consigliere: le assemblee (lette a parte, non sono nei dati caricati all'ingresso) e chi è collegato
   let assemblee = [];
   let utenteId = null;
@@ -117,20 +122,55 @@ export function consiglio(stato, contenitore) {
       referenti = null;
     }
   };
-  Promise.all([deposito.leggi('assemblee'), sessioneCorrente()]).then(([tutte, sessione]) => {
-    assemblee = [...tutte].sort((a, b) => b.data.localeCompare(a.data));
-    utenteId = sessione?.user?.id ?? null;
-    if (aperto?.startsWith('consigliere:') && pagina.isConnected) disegna();
-  }).catch(() => {});
-  caricaReferenti().then(() => pagina.isConnected && disegna());
+  if (sezione === 'consiglieri') {
+    Promise.all([deposito.leggi('assemblee'), sessioneCorrente()]).then(([tutte, sessione]) => {
+      assemblee = [...tutte].sort((a, b) => b.data.localeCompare(a.data));
+      utenteId = sessione?.user?.id ?? null;
+      if (aperto?.startsWith('consigliere:') && pagina.isConnected) disegna();
+    }).catch(() => {});
+  } else {
+    caricaReferenti().then(() => pagina.isConnected && disegna());
+  }
 
   function disegna() {
+    pagina.innerHTML = sezione === 'amministratore' ? htmlAmministratore() : htmlConsiglieri();
+    pagina.querySelector('form [name]')?.focus();
+  }
+
+  function htmlConsiglieri() {
     const { dati, modello, oggi } = stato;
     const righe = dati.consiglieri
       .map((c) => ({ ...c, soggetto: modello.soggetti.get(c.soggetto_id), inCarica: !c.fine_mandato || c.fine_mandato >= oggi }))
       .map((c) => ({ ...c, nome: c.nominativo || c.soggetto?.denominazione || 'Senza nome' }))
       .sort((a, b) => Number(b.inCarica) - Number(a.inCarica) || a.nome.localeCompare(b.nome, 'it'));
     const perModulo = { soggetti: [...modello.soggetti.values()].sort((a, b) => a.denominazione.localeCompare(b.denominazione, 'it')), assemblee, oggi };
+    return `
+      <header class="testata">
+        <h1>Consiglieri</h1>
+        <p class="nota">I consiglieri si nominano in assemblea: qui si registrano, anche a mano. Chi ha un mandato in corso e un utente collegato può entrare nel portale;
+          l'utente per l'accesso si crea a parte, in Supabase.</p>
+      </header>
+      <div class="scorri"><table>
+        <thead><tr><th>Consigliere</th><th>Carica</th><th>Rappresenta</th><th>Contatti</th><th>Mandato</th><th>Accesso al portale</th><th></th></tr></thead>
+        <tbody>${righe.map((c) => `
+          <tr class="${c.inCarica ? '' : 'spento'}">
+            <td><strong>${esc(c.nome)}</strong>${c.soggetto && c.soggetto.denominazione !== c.nome ? `<br><span class="nota">unità di ${linkCondomino(c.soggetto)}</span>` : ''}</td>
+            <td>${esc(c.carica)}</td>
+            <td>${esc(c.parte_rappresentata) || '<span class="nota">non indicato</span>'}</td>
+            <td>${contatti(c)}</td>
+            <td>dal ${data(c.inizio_mandato)}${c.fine_mandato ? ` al ${data(c.fine_mandato)}` : '<br><span class="nota">in corso</span>'}</td>
+            <td>${c.utente_id ? 'Sì' : '<span class="nota">Utente da creare</span>'}</td>
+            <td><button type="button" class="secondario" data-azione="apri" data-quale="consigliere:${esc(c.id)}">Modifica</button></td>
+          </tr>
+          ${aperto === `consigliere:${c.id}` ? `<tr><td colspan="7">${moduloConsigliere(c, perModulo)}</td></tr>` : ''}`).join('')
+          || '<tr><td colspan="7" class="nota">Nessun consigliere registrato.</td></tr>'}</tbody>
+      </table></div>
+      ${aperto === 'consigliere:nuovo' ? moduloConsigliere(null, perModulo)
+        : '<div class="azioni"><button type="button" data-azione="apri" data-quale="consigliere:nuovo">Nuovo consigliere</button></div>'}`;
+  }
+
+  function htmlAmministratore() {
+    const { dati, oggi } = stato;
     const incarichi = [...(dati.amministratori ?? [])].sort((a, b) => (b.dal ?? '').localeCompare(a.dal ?? ''));
 
     // sotto l'incarico: i collaboratori e referenti dello studio, ognuno con mansione e contatti
@@ -152,32 +192,11 @@ export function consiglio(stato, contenitore) {
       </td></tr>`;
     };
 
-    pagina.innerHTML = `
+    return `
       <datalist id="mansioni-referenti">${MANSIONI.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
       <header class="testata">
-        <h1>Consiglio</h1>
-        <p class="nota">I consiglieri si nominano in assemblea: qui si registrano, anche a mano. Chi ha un mandato in corso e un utente collegato può entrare nel portale;
-          l'utente per l'accesso si crea a parte, in Supabase.</p>
+        <h1>Amministratore</h1>
       </header>
-      <div class="scorri"><table>
-        <thead><tr><th>Consigliere</th><th>Carica</th><th>Rappresenta</th><th>Contatti</th><th>Mandato</th><th>Accesso al portale</th><th></th></tr></thead>
-        <tbody>${righe.map((c) => `
-          <tr class="${c.inCarica ? '' : 'spento'}">
-            <td><strong>${esc(c.nome)}</strong>${c.soggetto && c.soggetto.denominazione !== c.nome ? `<br><span class="nota">unità di ${linkCondomino(c.soggetto)}</span>` : ''}</td>
-            <td>${esc(c.carica)}</td>
-            <td>${esc(c.parte_rappresentata) || '<span class="nota">non indicato</span>'}</td>
-            <td>${contatti(c)}</td>
-            <td>dal ${data(c.inizio_mandato)}${c.fine_mandato ? ` al ${data(c.fine_mandato)}` : '<br><span class="nota">in corso</span>'}</td>
-            <td>${c.utente_id ? 'Sì' : '<span class="nota">Utente da creare</span>'}</td>
-            <td><button type="button" class="secondario" data-azione="apri" data-quale="consigliere:${esc(c.id)}">Modifica</button></td>
-          </tr>
-          ${aperto === `consigliere:${c.id}` ? `<tr><td colspan="7">${moduloConsigliere(c, perModulo)}</td></tr>` : ''}`).join('')
-          || '<tr><td colspan="7" class="nota">Nessun consigliere registrato.</td></tr>'}</tbody>
-      </table></div>
-      ${aperto === 'consigliere:nuovo' ? moduloConsigliere(null, perModulo)
-        : '<div class="azioni"><button type="button" data-azione="apri" data-quale="consigliere:nuovo">Nuovo consigliere</button></div>'}
-
-      <h2>Amministratore</h2>
       <div class="scorri"><table>
         <thead><tr><th>Amministratore</th><th>Incarico</th><th>Dati fiscali</th><th>Contatti</th><th>Compenso</th><th>Note</th><th></th></tr></thead>
         <tbody>${incarichi.map((a) => `
@@ -197,7 +216,6 @@ export function consiglio(stato, contenitore) {
       </table></div>
       ${aperto === 'amministratore:nuovo' ? moduloAmministratore(null)
         : '<div class="azioni"><button type="button" class="secondario" data-azione="apri" data-quale="amministratore:nuovo">Aggiungi un incarico a mano</button></div>'}`;
-    pagina.querySelector('form [name]')?.focus();
   }
 
   pagina.onclick = async (evento) => {

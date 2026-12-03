@@ -219,7 +219,7 @@ export function collegaTestata(ctx, ridisegna) {
       const testo = `Sei sicuro di voler azzerare la seduta? Vengono cancellate le presenze (${presenti} presenti), ${ctx.deleghe.length === 1 ? 'una delega con la sua scansione' : `${ctx.deleghe.length} deleghe con le loro scansioni`}, `
         + `tutti i voti (${votati} ${votati === 1 ? 'votazione chiusa' : 'votazioni chiuse'}) e gli orari: l'assemblea torna da aprire. `
         + 'Restano ordine del giorno, convocazione, verbale e to-do. '
-        + (mandati ? `I ${mandati} mandati dei consiglieri registrati da questa assemblea NON vengono toccati: vanno sistemati a mano nella pagina Consiglio. ` : '')
+        + (mandati ? `I ${mandati} mandati dei consiglieri registrati da questa assemblea NON vengono toccati: vanno sistemati a mano in Rappresentanti › Consiglieri.` : '')
         + 'Questa operazione non si può annullare.';
       if (!(await conferma(testo, 'Azzera seduta'))) return;
       memoria.inModifica = false;

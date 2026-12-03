@@ -29,7 +29,7 @@ export function riquadroNomina(ctx, punto) {
   }
   const p = piano(ctx, ctx.stato.dati.consiglieri);
   if (p.vuoto) {
-    return `<p class="avviso fatto">Mandati registrati: il consiglio è aggiornato. <a href="#/consiglio">Vedi il consiglio</a>
+    return `<p class="avviso fatto">Mandati registrati: il consiglio è aggiornato. <a href="#/consiglieri">Vedi i consiglieri</a>
       ${p.daVerificare.length ? `<br><span class="nota">${esc(riepilogo(ctx, p).at(-1))}.</span>` : ''}</p>`;
   }
   return `
