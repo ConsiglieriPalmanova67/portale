@@ -7,6 +7,7 @@ import { letturaVerbale } from './lettura-verbale.js';
 import { elencoTeste } from './teste.js';
 import { contabilita } from './contabilita.js';
 import { rappresentanti } from './consiglio.js';
+import { custode } from './custode.js';
 import { elencoAssemblee } from './assemblea/elenco.js';
 import { dettaglioAssemblea } from './assemblea/dettaglio.js';
 import { archivioDeleghe } from './archivio-deleghe.js';
@@ -44,6 +45,7 @@ const PAGINE = {
   consiglieri: (c) => rappresentanti(stato, c, 'consiglieri'),
   // il vecchio indirizzo della scheda Consiglio (link e segnalibri salvati) porta ai consiglieri
   consiglio: (c) => rappresentanti(stato, c, 'consiglieri'),
+  custode: (c) => custode(stato, c),
   // #/lettura-verbale/<id dell'estrazione>: dal verbale a esiti, to-do e nomine
   'lettura-verbale': (c, parametro) => letturaVerbale(stato, c, parametro),
   assemblee: (c, parametro, scheda) => (parametro ? dettaglioAssemblea(stato, c, parametro, scheda) : elencoAssemblee(stato, c)),
@@ -62,7 +64,7 @@ const MENU = [
   { nome: 'Anagrafica', sezioni: [['unita', 'Unità immobiliari'], ['teste', 'Condomini'], ['fornitori', 'Fornitori']] },
   { nome: 'Contabilità', sezioni: [['contabilita', 'Contabilità']] },
   { nome: 'Documenti', sezioni: [['documenti', 'Tutti'], ...Object.entries(CATEGORIE_DOCUMENTO).map(([chiave, c]) => [`documenti/${chiave}`, c.nome])] },
-  { nome: 'Rappresentanti', sezioni: [['amministratore', 'Amministratore'], ['consiglieri', 'Consiglieri']] },
+  { nome: 'Rappresentanti', sezioni: [['amministratore', 'Amministratore'], ['consiglieri', 'Consiglieri'], ['custode', 'Custode']] },
   { nome: 'Assemblea', sezioni: [['assemblee', 'Storico assemblee'], ['delibere', 'Delibere'], ['verbali', 'Verbali']] },
   { nome: 'Punti aperti', sezioni: [['todo', 'Punti aperti']] },
 ];

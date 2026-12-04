@@ -1,19 +1,20 @@
 // Rappresentanti del condominio, una sezione per pagina (#/amministratore, #/consiglieri): lo storico degli incarichi
 // dell'amministratore, con dati fiscali, contatti e collaboratori dello studio, e i consiglieri con i loro contatti.
 // Le modifiche si fanno qui, una scheda per volta; dopo il salvataggio si ricaricano i dati.
+// La terza sezione, il custode (#/custode), sta in custode.js e usa contatti() e campo() di qui.
 import { esc, data, linkCondomino, linkEmail } from '../ui/html.js';
 import { deposito, caricaDati, sessioneCorrente } from '../dati/client.js';
 import { costruisciModello } from '../dati/modello.js';
 import * as controlla from '../dati/contatti.js';
 import { ibanLeggibile } from '../dati/contatti.js';
 
-const contatti = (r) => [
+export const contatti = (r) => [
   r.email ? linkEmail(r.email) : '',
   r.telefono ? `tel. <a href="tel:${esc(r.telefono.replace(/[^\d+]/g, ''))}">${esc(r.telefono)}</a>` : '',
   r.cellulare ? `cell. <a href="tel:${esc(r.cellulare.replace(/[^\d+]/g, ''))}">${esc(r.cellulare)}</a>` : '',
 ].filter(Boolean).join('<br>') || '<span class="nota">nessun contatto</span>';
 
-const campo = (nome, etichetta, valore, attributi = '') => `<label>${etichetta} <input name="${nome}" value="${esc(valore ?? '')}" ${attributi}></label>`;
+export const campo = (nome, etichetta, valore, attributi = '') => `<label>${etichetta} <input name="${nome}" value="${esc(valore ?? '')}" ${attributi}></label>`;
 
 const scelte = (voci, scelta, vuota) => `<option value="">${esc(vuota)}</option>${voci.map(([valore, nome]) =>
   `<option value="${esc(valore)}" ${valore === scelta ? 'selected' : ''}>${esc(nome)}</option>`).join('')}`;

@@ -161,9 +161,20 @@ export function datiProva() {
     { id: 'cons3', soggetto_id: 's09', utente_id: null, carica: 'Consigliere', parte_rappresentata: 'Intero condominio', inizio_mandato: '2023-05-10', fine_mandato: '2025-05-19', assemblea_nomina_id: null },
   ];
 
+  // Rappresentanti › Custode: quello in servizio con gli orari della settimana e quello di prima
+  const fascia = (giorno, dalle, alle) => ({ giorno, dalle, alle });
+  const custodi = [
+    { id: 'cust1', nominativo: 'Custode di prova', inizio_rapporto: '2019-03-01', fine_rapporto: null, email: 'portineria@esempio.it',
+      telefono: '02 1234 5678', cellulare: '333 123 4567', note: null,
+      orari: [...[1, 2, 3, 4, 5].flatMap((g) => [fascia(g, '07:30', '12:30'), fascia(g, '15:00', '19:00')]), fascia(6, '08:00', '12:00')],
+      orari_note: 'Chiuso la domenica e nei festivi. Ad agosto lo sostituisce la ditta delle pulizie.' },
+    { id: 'cust2', nominativo: 'Custode precedente di prova', inizio_rapporto: '2005-09-01', fine_rapporto: '2019-02-28', email: null,
+      telefono: null, cellulare: null, orari: [], orari_note: null, note: 'Andato in pensione.' },
+  ];
+
   const anagrafica = { unita, soggetti, titolarita, tabelle_millesimali, millesimi };
   return {
-    ...anagrafica, ...contabilitaProva(), posizioni, rate, consiglieri,
+    ...anagrafica, ...contabilitaProva(), posizioni, rate, consiglieri, custodi,
     ...assembleeProva(anagrafica, { proprieta: T_PROPRIETA, scalaA: T_SCALA_A }),
   };
 }
