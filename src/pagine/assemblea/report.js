@@ -7,7 +7,8 @@ import { costruisciModello } from '../../dati/modello.js';
 import { congelaTeste, statoSeduta } from '../../assemblea/seduta.js';
 import { esc, millesimi, ora, data } from '../../ui/html.js';
 import { esitoPunto } from '../../assemblea/delibere.js';
-import { CONDOMINIO, TIPI, CONVOCAZIONI, TIPI_PUNTO, ESITO_A_MANO, nomeEsito, titoloAssemblea, statoDelPunto, orariAssente, oraBreve, quando } from './comuni.js';
+import { TIPI, CONVOCAZIONI, TIPI_PUNTO, ESITO_A_MANO, nomeEsito, titoloAssemblea, statoDelPunto, orariAssente, oraBreve, quando } from './comuni.js';
+import { nomeCondominio } from '../../dati/condominio-corrente.js';
 
 const peso = (interi) => millesimi(daInteri(interi));
 const teste = (n) => `${n} ${n === 1 ? 'testa' : 'teste'}`;
@@ -19,7 +20,7 @@ function intestazione(ctx, sottotitolo) {
   const prima = [quando(a.prima_data, a.prima_ora), a.prima_luogo].filter(Boolean).join(', ');
   return `
     <header>
-      <p class="report-condominio">${esc(CONDOMINIO)}</p>
+      <p class="report-condominio">${esc(nomeCondominio())}</p>
       <h1>${esc(titoloAssemblea(a))}</h1>
       <p class="nota">${sottotitolo}</p>
       <dl class="report-dati">

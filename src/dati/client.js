@@ -45,11 +45,17 @@ export const esci = async () => {
   if (!inProva) await supabase.auth.signOut();
 };
 
-export async function sonoConsigliere() {
-  if (inProva) return true;
-  const { data, error } = await supabase.rpc('is_consigliere');
+// I condomini in cui chi è entrato ha un ruolo, con le qualifiche attive oggi (funzione miei_condomini, migrazione 025).
+// In prova: i due condomini dei dati di prova, da consigliere e KeyUser.
+// → { condomini: [{ id, nome, codice, stato, livello, qualifiche: string[] }] }
+export async function mioAccesso() {
+  if (inProva) {
+    const { CONDOMINI_PROVA } = await import('./dati-prova.js');
+    return { condomini: CONDOMINI_PROVA.map((c) => ({ ...c, qualifiche: ['consigliere', 'keyuser'] })) };
+  }
+  const { data, error } = await supabase.rpc('miei_condomini');
   if (error) throw new Error(error.message);
-  return data === true;
+  return { condomini: (data ?? []).map((c) => ({ ...c, qualifiche: c.qualifiche ?? [] })) };
 }
 
 // Sessione scaduta o chiusa da un'altra scheda.

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Condominio Palmanova 67 — Consiglio</title>
+  <!-- titolo e nomi li scrive app.js: NOME_SERVIZIO prima dell'accesso, il nome del condominio scelto dopo -->
+  <title>Consiglio</title>
   <link rel="stylesheet" href="src/colori.css">
   <link rel="stylesheet" href="src/stili.css">
   <link rel="stylesheet" href="src/stili-assemblea.css">
@@ -12,7 +13,7 @@
 <body>
   <main id="vista-accesso" class="accesso" hidden>
     <form id="modulo-accesso">
-      <h1>Condominio Palmanova 67</h1>
+      <h1 id="nome-servizio"></h1>
       <p class="nota">Area riservata al consiglio di condominio.</p>
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="username" required>
@@ -42,7 +43,8 @@
   <div id="vista-app" hidden>
     <header class="barra">
       <p id="fascia-prova" class="fascia-prova" role="status" hidden>MODALITÀ PROVA — dati finti, nulla viene salvato</p>
-      <strong>Palmanova 67</strong>
+      <strong id="nome-condominio"></strong>
+      <select id="cambia-condominio" aria-label="Condominio" hidden></select>
       <!-- voci del menu e sottosezioni: le scrive app.js (MENU) -->
       <nav aria-label="Sezioni" id="menu"></nav>
       <span class="utente">

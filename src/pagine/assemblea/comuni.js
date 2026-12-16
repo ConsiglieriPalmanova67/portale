@@ -3,8 +3,6 @@ import { statoPunto } from '../../assemblea/seduta.js';
 import { ESITI, esitoPunto } from '../../assemblea/delibere.js';
 import { esc, data, ora } from '../../ui/html.js';
 
-export const CONDOMINIO = 'Condominio Palmanova 67';
-
 export const TIPI = { ordinaria: 'Ordinaria', straordinaria: 'Straordinaria' };
 export const CONVOCAZIONI = { prima: 'Prima convocazione', seconda: 'Seconda convocazione' };
 export const STATI = { bozza: 'Da aprire', in_corso: 'In corso', chiusa: 'Chiusa' };

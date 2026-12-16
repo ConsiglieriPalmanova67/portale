@@ -30,8 +30,11 @@ function inBase64(byte) {
   return btoa(binario);
 }
 
-export function creaLettoreVero(supabase) {
-  async function chiama(corpo) {
+// `condominioId`: il condominio in cui si lavora; la funzione controlla che chi chiama sia del suo consiglio.
+export function creaLettoreVero(supabase, condominioId) {
+  async function chiama(dati) {
+    if (!condominioId) throw new ErroreLettura('Nessun condominio scelto.');
+    const corpo = { ...dati, condominio_id: condominioId };
     const { data } = await supabase.auth.getSession();
     const gettone = data.session?.access_token;
     if (!gettone) throw new ErroreLettura('La sessione è scaduta: esci dal portale e rientra.');

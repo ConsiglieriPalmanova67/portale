@@ -5,11 +5,56 @@ import { assembleeProva, fileProva as fileAssemblee } from './dati-prova-assembl
 import { fascicoloProva } from './fascicolo-prova.js';
 import { pdfDiTesto } from './pdf-finto.js';
 
+// I due condomini della modalità prova: il primo con tutti i dati, il secondo con poche righe,
+// per provare che un condominio non vede nulla dell'altro (anche con gli stessi codici e nomi).
+export const CONDOMINIO_PROVA = 'cond1';
+export const SECONDO_CONDOMINIO_PROVA = 'cond2';
+export const CONDOMINI_PROVA = Object.freeze([
+  { id: CONDOMINIO_PROVA, nome: 'Condominio di fantasia', codice: '10000001', stato: 'attivo', livello: 'comunita' },
+  { id: SECONDO_CONDOMINIO_PROVA, nome: 'Secondo condominio di prova', codice: '20000002', stato: 'attivo', livello: 'comunita' },
+]);
+
+// Ogni riga con il suo condominio, ogni percorso di file sotto il prefisso del condominio (come nell'archivio vero).
+const nelCondominio = (dati, condominio) =>
+  Object.fromEntries(Object.entries(dati).map(([tabella, righe]) => [tabella, righe.map((r) => ({ ...r, condominio_id: condominio }))]));
+const COLONNE_FILE = { documenti: 'file_path', verbali: 'file_path', assemblee: 'convocazione_path', deleghe: 'scansione_path' };
+function conPrefisso(dati, condominio) {
+  for (const [tabella, colonna] of Object.entries(COLONNE_FILE)) {
+    for (const riga of dati[tabella] ?? []) if (riga[colonna]) riga[colonna] = `${condominio}/${riga[colonna]}`;
+  }
+  return dati;
+}
+
 // I file già in archivio: quelli delle assemblee e dei documenti, più il PDF del fascicolo di fantasia
 // (vedi fascicolo-prova.js) da cui in modalità prova si provano l'estrazione dei dati e la revisione.
+// Chiavi «archivio/<condominio>/percorso».
 export function fileProva() {
   const pagine = fascicoloProva(datiProva()).righePagina;
-  return { ...fileAssemblee(), 'documenti/2026/doc-fascicolo-2026.pdf': new Blob([pdfDiTesto(pagine)], { type: 'application/pdf' }) };
+  const file = { ...fileAssemblee(), 'documenti/2026/doc-fascicolo-2026.pdf': new Blob([pdfDiTesto(pagine)], { type: 'application/pdf' }) };
+  return Object.fromEntries(Object.entries(file).map(([chiave, contenuto]) => {
+    const [archivio, ...resto] = chiave.split('/');
+    return [`${archivio}/${CONDOMINIO_PROVA}/${resto.join('/')}`, contenuto];
+  }));
+}
+
+// Il secondo condominio: un'unità con lo stesso codice di una del primo, una tabella e un esercizio con gli stessi nomi.
+export function datiSecondoCondominio() {
+  return nelCondominio({
+    unita: [
+      { id: 'c2-u1', codice: 'A1', tipo: 'appartamento', piano: null, interno: null, note: null },
+      { id: 'c2-u2', codice: 'B1', tipo: 'appartamento', piano: null, interno: null, note: null },
+    ],
+    soggetti: [{ id: 'c2-s1', denominazione: 'OLMI Otto', email: null, telefono: null, note: null }],
+    tabelle_millesimali: [{ id: 'c2-tab-generali', nome: '1 - Spese generali', ambito: 'condominio', totale_dichiarato: '1000.000' }],
+    esercizi: [{ id: 'c2-es-2026', anno: 2026, tipo: 'preventivo', inizio: '2026-01-01', fine: '2026-12-31' }],
+  }, SECONDO_CONDOMINIO_PROVA);
+}
+
+// Tutte le righe dei due condomini insieme: è quello che contiene il deposito della modalità prova.
+export function datiProvaCompleti() {
+  const tutti = datiProva();
+  for (const [tabella, righe] of Object.entries(datiSecondoCondominio())) tutti[tabella] = [...(tutti[tabella] ?? []), ...righe];
+  return tutti;
 }
 
 const T_GENERALI = 'tab-generali';
@@ -173,8 +218,8 @@ export function datiProva() {
   ];
 
   const anagrafica = { unita, soggetti, titolarita, tabelle_millesimali, millesimi };
-  return {
+  return conPrefisso(nelCondominio({
     ...anagrafica, ...contabilitaProva(), posizioni, rate, consiglieri, custodi,
     ...assembleeProva(anagrafica, { proprieta: T_PROPRIETA, scalaA: T_SCALA_A }),
-  };
+  }, CONDOMINIO_PROVA), CONDOMINIO_PROVA);
 }

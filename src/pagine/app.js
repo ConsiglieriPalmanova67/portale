@@ -1,4 +1,6 @@
-import { sessioneCorrente, accedi, esci, sonoConsigliere, caricaDati, quandoEsce, inProva, chiediNuovaPassword, arrivoDaRecupero, quandoRecupero, impostaPassword } from '../dati/client.js';
+import { sessioneCorrente, accedi, esci, mioAccesso, caricaDati, quandoEsce, inProva, chiediNuovaPassword, arrivoDaRecupero, quandoRecupero, impostaPassword, deposito } from '../dati/client.js';
+import { scegliCondominio, condominiDelConsiglio, impostaNomeCondominio, CHIAVE_MEMORIA } from '../dati/condominio-corrente.js';
+import { NOME_SERVIZIO } from '../config.js';
 import { costruisciModello } from '../dati/modello.js';
 import { esc } from '../ui/html.js';
 import { elencoUnita, dettaglioUnita } from './unita.js';
@@ -18,12 +20,14 @@ import { delibere } from './delibere.js';
 import { estrazione } from './estrazione/pagina.js';
 import { paginaFornitori } from './fornitori.js';
 import { schedaFornitore } from './fornitore.js';
+import { manutenzioneFile } from './manutenzione-file.js';
 import { CATEGORIE_DOCUMENTO } from '../dati/documenti.js';
 
 const $ = (selettore) => document.querySelector(selettore);
 // `allUscita`: una pagina può lasciare qui una funzione da chiamare quando si passa a un'altra
 // (per esempio per smettere di ascoltare le modifiche).
-const stato = { dati: null, modello: null, oggi: new Date().toISOString().slice(0, 10), allUscita: null };
+// `qualifiche`: quelle di chi è entrato nel condominio scelto ('consigliere', 'keyuser', …).
+const stato = { dati: null, modello: null, qualifiche: [], oggi: new Date().toISOString().slice(0, 10), allUscita: null };
 
 const PAGINE = {
   // #/unita/<codice>/cambio apre già il modulo del cambio di proprietà
@@ -54,6 +58,8 @@ const PAGINE = {
   verbali: (c, parametro) => verbali(stato, c, parametro),
   // #/todo/<assemblea>/<punto>: nuovo to-do a partire da un punto all'ordine del giorno
   todo: (c, parametro, punto) => todo(stato, c, parametro, punto),
+  // fuori dal menu, solo per il KeyUser: spostamento dei file sotto la cartella del condominio (finestra di manutenzione)
+  'manutenzione-file': (c) => manutenzioneFile(stato, c),
 };
 // Pagine senza voce propria nel menu: si accende quella da cui si raggiungono.
 const VOCE_MENU = { millesimi: 'unita', deleghe: 'assemblee', estrazione: 'documenti', condomini: 'teste', 'lettura-verbale': 'documenti', consiglio: 'consiglieri' };
@@ -130,16 +136,73 @@ function naviga() {
   window.scrollTo(0, 0);
 }
 
+// Prima dell'accesso si vede il nome del servizio; dopo, quello del condominio scelto.
+document.title = `${NOME_SERVIZIO} — Consiglio`;
+$('#nome-servizio').textContent = NOME_SERVIZIO;
+
+// Il condominio scelto si ricorda per questa scheda; un id ricordato si usa solo se è ancora nell'elenco.
+function ricordato() {
+  try { return sessionStorage.getItem(CHIAVE_MEMORIA); } catch { return null; }
+}
+function ricorda(id) {
+  try {
+    if (id) sessionStorage.setItem(CHIAVE_MEMORIA, id);
+    else sessionStorage.removeItem(CHIAVE_MEMORIA);
+  } catch { /* senza sessionStorage si richiede la scelta a ogni ingresso */ }
+}
+
+// Più condomini e nessuna scelta valida: si chiede in quale entrare. → Promise dell'id scelto.
+function chiediCondominio(condomini) {
+  mostra('vista-attesa');
+  const riquadro = $('#attesa-testo');
+  riquadro.innerHTML = `<span>In quale condominio vuoi entrare?</span><br>${condomini
+    .map((c) => `<button type="button" data-condominio="${esc(c.id)}">${esc(c.nome)}</button>`).join(' ')}`;
+  return new Promise((risolvi) => {
+    riquadro.addEventListener('click', function scelta(evento) {
+      const bottone = evento.target.closest('button[data-condominio]');
+      if (!bottone) return;
+      riquadro.removeEventListener('click', scelta);
+      risolvi(bottone.dataset.condominio);
+    });
+  });
+}
+
+// Nome del condominio in alto e nel titolo; con più condomini una tendina per cambiare.
+function mostraCondominio(condominio, condomini) {
+  document.title = `${condominio.nome} — Consiglio`;
+  $('#nome-condominio').textContent = condominio.nome.replace(/^condominio\s+/i, '');
+  $('#nome-condominio').hidden = condomini.length > 1;
+  const tendina = $('#cambia-condominio');
+  tendina.hidden = condomini.length < 2;
+  tendina.innerHTML = condomini.map((c) => `<option value="${esc(c.id)}"${c.id === condominio.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
+}
+// Cambiare condominio ricarica la pagina: in memoria non resta nulla dell'altro.
+$('#cambia-condominio').addEventListener('change', (evento) => {
+  ricorda(evento.target.value);
+  location.reload();
+});
+
 async function entra() {
   mostra('vista-attesa');
   $('#attesa-testo').textContent = 'Caricamento dei dati…';
   try {
-    if (!(await sonoConsigliere())) {
+    const accesso = await mioAccesso();
+    const condomini = condominiDelConsiglio(accesso.condomini);
+    if (!condomini.length) {
       await esci();
       mostra('vista-accesso');
-      $('#accesso-errore').textContent = 'Questo utente non ha un mandato di consigliere in corso: l\'accesso non è consentito.';
+      $('#accesso-errore').textContent = 'Il tuo account non è abilitato: chiedi al consiglio.';
       return;
     }
+    const scelto = scegliCondominio(condomini, ricordato()) ?? await chiediCondominio(condomini);
+    const condominio = condomini.find((c) => c.id === scelto);
+    deposito.impostaCondominio(condominio.id, accesso.condomini.map((c) => c.id));
+    impostaNomeCondominio(condominio.nome);
+    stato.qualifiche = condominio.qualifiche;
+    ricorda(condominio.id);
+    mostraCondominio(condominio, condomini);
+    mostra('vista-attesa');
+    $('#attesa-testo').textContent = 'Caricamento dei dati…';
     stato.dati = await caricaDati();
     stato.modello = costruisciModello(stato.dati, stato.oggi);
     const sessione = await sessioneCorrente();
@@ -232,6 +295,7 @@ $('#modulo-nuova-password').addEventListener('submit', async (evento) => {
 
 $('#esci').addEventListener('click', async () => {
   await esci();
+  ricorda(null);
   stato.allUscita?.();
   stato.allUscita = null;
   stato.dati = null;

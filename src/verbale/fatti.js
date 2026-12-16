@@ -26,7 +26,8 @@ import { MAGGIORANZE } from '../calcolo/maggioranze.js';
 import { controllaPunto } from '../calcolo/regole-voto.js';
 import { daInteri } from '../calcolo/numeri.js';
 import { millesimi, data, ora, normalizza } from '../ui/html.js';
-import { CONDOMINIO, TIPI, titoloAssemblea, statoDelPunto, orariAssente, oraBreve } from '../pagine/assemblea/comuni.js';
+import { TIPI, titoloAssemblea, statoDelPunto, orariAssente, oraBreve } from '../pagine/assemblea/comuni.js';
+import { nomeCondominio } from '../dati/condominio-corrente.js';
 
 // Norma da citare quando nessuna regola del catalogo riguarda il punto: senza comma, per non scriverne uno sbagliato.
 const NORMA_GENERALE = 'art. 1136 c.c.';
@@ -229,7 +230,7 @@ export function fattiVerbale(ctx, campi = campiVuoti()) {
 
   const { quorum } = ctx.seduta;
   return {
-    condominio: CONDOMINIO,
+    condominio: nomeCondominio(),
     titolo: titoloAssemblea(a),
     tipo: (TIPI[a.tipo] ?? '').toLowerCase(),
     convocazione: seconda ? 'seconda' : 'prima',

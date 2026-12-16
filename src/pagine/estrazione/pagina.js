@@ -32,7 +32,7 @@ async function creaLettore(stato, estrazione) {
     return lettoriProva.get(estrazione.id);
   }
   const [{ creaLettoreVero }, { supabase }] = await Promise.all([import('../../estrazione/lettore.js'), import('../../dati/deposito.js')]);
-  return creaLettoreVero(supabase);
+  return creaLettoreVero(supabase, deposito.condominioCorrente());
 }
 
 export async function estrazione(stato, contenitore, id) {

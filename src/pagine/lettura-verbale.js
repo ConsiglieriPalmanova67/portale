@@ -18,7 +18,7 @@ async function creaLettore(stato) {
     return creaLettoreProva(stato.dati, { oggi: stato.oggi });
   }
   const [{ creaLettoreVero }, { supabase }] = await Promise.all([import('../estrazione/lettore.js'), import('../dati/deposito.js')]);
-  return creaLettoreVero(supabase);
+  return creaLettoreVero(supabase, deposito.condominioCorrente());
 }
 
 export async function letturaVerbale(stato, contenitore, id) {

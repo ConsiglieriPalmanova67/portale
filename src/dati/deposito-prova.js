@@ -1,6 +1,11 @@
 // Deposito in memoria per la modalità prova e per i test: stessa interfaccia di deposito-supabase.js
 // (vedi deposito.js), nessuna rete. Imita del database quel che serve a non scoprire gli errori
-// solo sui dati veri: id generati, valori predefiniti, vincoli di unicità, eliminazioni a cascata.
+// solo sui dati veri: id generati, valori predefiniti, vincoli di unicità, eliminazioni a cascata,
+// e il condominio corrente (vedi nel-condominio.js) con le regole che nel database fanno RLS e chiavi composte.
+import {
+  eDelCondominio, richiediCondominio, validaCondominio, richiediTabella, righeNelCondominio, chiaveNelCondominio,
+  valoriSenzaCondominio, percorsoNelCondominio, controllaPercorso, controllaPercorsoVecchio,
+} from './nel-condominio.js';
 
 // Tabelle con chiave primaria composta: non hanno la colonna id.
 const SENZA_ID = new Set(['millesimi', 'rate', 'presenze', 'voti']);
@@ -23,8 +28,14 @@ const PREDEFINITI = {
   estrazioni_blocchi: () => ({ parte: null, stato: 'in_attesa', dati: null, errore: null, tentativi: 0, token_ingresso: 0, token_uscita: 0 }),
 };
 
+// Come nel database: codici e nomi unici dentro ogni condominio (migrazione 024). Un valore vuoto non conta (NULL).
 const UNICI = {
-  fornitori: [['denominazione']],
+  unita: [['condominio_id', 'codice']],
+  tabelle_millesimali: [['condominio_id', 'nome']],
+  esercizi: [['condominio_id', 'anno', 'tipo']],
+  conti: [['condominio_id', 'gruppo', 'sottoconto']],
+  fornitori: [['condominio_id', 'denominazione']],
+  consiglieri: [['condominio_id', 'utente_id']],
   teste_assemblea: [['assemblea_id', 'chiave']],
   punti_odg: [['assemblea_id', 'ordine']],
   presenze: [['assemblea_id', 'testa_id']],
@@ -69,11 +80,23 @@ const copia = (valore) => structuredClone(valore);
 const corrisponde = (riga, filtri) => Object.entries(filtri).every(([colonna, valore]) =>
   (Array.isArray(valore) ? valore.includes(riga[colonna]) : riga[colonna] === valore));
 
-// `fileIniziali`: { 'bucket/percorso': contenuto } per i file già in archivio nei dati di prova.
-export function creaDepositoProva(iniziali = {}, fileIniziali = {}) {
-  const tabelle = new Map(Object.entries(copia(iniziali)));
+// `fileIniziali`: { 'bucket/percorso': contenuto } per i file già in archivio nei dati di prova
+// (il percorso comincia con l'id del condominio, come nell'archivio vero).
+// `condominio`: il condominio corrente da subito; le righe iniziali senza condominio_id vanno in quello.
+export function creaDepositoProva(iniziali = {}, fileIniziali = {}, { condominio = null } = {}) {
+  const tabelle = new Map(Object.entries(copia(iniziali)).map(([tabella, righe]) => [tabella,
+    condominio && eDelCondominio(tabella) ? righe.map((r) => (r.condominio_id ? r : { ...r, condominio_id: condominio })) : righe]));
   const file = new Map(Object.entries(fileIniziali));
   const ascoltatori = new Set();
+  let corrente = condominio ? validaCondominio(condominio) : null;
+  let altri = []; // come in deposito-remoto.js: gli altri condomini dell'utente
+  // Prima di ogni operazione: un condominio scelto e una tabella del condominio.
+  const pronto = (tabella) => {
+    richiediCondominio(corrente);
+    if (tabella !== undefined) richiediTabella(tabella);
+    return corrente;
+  };
+  const delCorrente = (riga) => riga.condominio_id === corrente;
 
   const righeDi = (tabella) => {
     if (!tabelle.has(tabella)) tabelle.set(tabella, []);
@@ -85,6 +108,7 @@ export function creaDepositoProva(iniziali = {}, fileIniziali = {}) {
     for (const colonne of vincoli) {
       const viste = new Set();
       for (const riga of righe) {
+        if (colonne.some((c) => riga[c] === null || riga[c] === undefined)) continue;
         const chiave = JSON.stringify(colonne.map((c) => riga[c]));
         if (viste.has(chiave)) throw new Error(`${tabella}: esiste già una riga con ${colonne.join(' e ')} uguali.`);
         viste.add(chiave);
@@ -148,13 +172,21 @@ export function creaDepositoProva(iniziali = {}, fileIniziali = {}) {
   }
 
   return {
+    impostaCondominio(id, condominiNoti = []) {
+      corrente = validaCondominio(id);
+      altri = [...condominiNoti];
+    },
+    condominioCorrente() { return corrente; },
+
     async leggi(tabella, filtri = {}) {
-      return copia(righeDi(tabella).filter((r) => corrisponde(r, filtri)));
+      pronto(tabella);
+      return copia(righeDi(tabella).filter((r) => delCorrente(r) && corrisponde(r, filtri)));
     },
 
     async inserisci(tabella, righe) {
+      const marcate = righeNelCondominio(tabella, righe, pronto(tabella));
       const nuove = scrivi(tabella, (bozza) => {
-        const aggiunte = righe.map((r) => nuovaRiga(tabella, r));
+        const aggiunte = marcate.map((r) => nuovaRiga(tabella, r));
         bozza.push(...aggiunte);
         return aggiunte;
       });
@@ -163,16 +195,24 @@ export function creaDepositoProva(iniziali = {}, fileIniziali = {}) {
     },
 
     async aggiorna(tabella, chiave, valori) {
+      const condominio = pronto(tabella);
       conChiave(chiave);
-      const aggiornate = scrivi(tabella, (bozza) => bozza.filter((r) => corrisponde(r, chiave)).map((r) => Object.assign(r, copia(valori))));
+      valoriSenzaCondominio(tabella, valori, condominio);
+      const nelCondominio = chiaveNelCondominio(chiave, condominio);
+      if (!nelCondominio) return [];
+      const aggiornate = scrivi(tabella, (bozza) => bozza.filter((r) => corrisponde(r, nelCondominio)).map((r) => Object.assign(r, copia(valori))));
       if (aggiornate.length) avvisa(tabella);
       return copia(aggiornate);
     },
 
+    // Una riga con la stessa chiave in un altro condominio non si tocca: nel database la ferma la regola RLS.
     async salva(tabella, righe, colonneChiave) {
+      const condominio = pronto(tabella);
       if (!colonneChiave?.length) throw new Error('Servono le colonne chiave per sapere quali righe esistono già.');
-      const salvate = scrivi(tabella, (bozza) => righe.map((riga) => {
+      const marcate = righeNelCondominio(tabella, righe, condominio);
+      const salvate = scrivi(tabella, (bozza) => marcate.map((riga) => {
         const esistente = bozza.find((r) => colonneChiave.every((c) => r[c] === riga[c]));
+        if (esistente && !delCorrente(esistente)) throw new Error(`${tabella}: la riga esiste in un altro condominio.`);
         if (esistente) return Object.assign(esistente, copia(riga));
         const nuova = nuovaRiga(tabella, riga);
         bozza.push(nuova);
@@ -183,26 +223,51 @@ export function creaDepositoProva(iniziali = {}, fileIniziali = {}) {
     },
 
     async elimina(tabella, chiave) {
+      const condominio = pronto(tabella);
       conChiave(chiave);
-      return eliminaRighe(tabella, chiave);
+      const nelCondominio = chiaveNelCondominio(chiave, condominio);
+      return nelCondominio ? eliminaRighe(tabella, nelCondominio) : 0;
     },
 
+    // `percorso` è relativo al condominio; restituisce il percorso salvato, con il prefisso.
     async caricaFile(bucket, percorso, contenuto) {
-      file.set(`${bucket}/${percorso}`, contenuto);
-      return percorso;
+      const completo = percorsoNelCondominio(pronto(), percorso);
+      file.set(`${bucket}/${completo}`, contenuto);
+      return completo;
     },
 
     async urlFile(bucket, percorso) {
+      controllaPercorso(percorso, pronto());
       const contenuto = file.get(`${bucket}/${percorso}`);
       if (!contenuto) throw new Error(`File non trovato: ${percorso}`);
       return URL.createObjectURL(contenuto);
     },
 
     async eliminaFile(bucket, percorso) {
+      controllaPercorso(percorso, pronto());
       file.delete(`${bucket}/${percorso}`);
     },
 
+    // Come in deposito-remoto.js: copia → verifica → aggiornaRiferimento(nuovo) → cancella il vecchio.
+    async spostaNelCondominio(bucket, da, aggiornaRiferimento) {
+      const corrente = pronto();
+      controllaPercorsoVecchio(da, corrente, altri);
+      const nuovo = percorsoNelCondominio(corrente, da);
+      const vecchio = `${bucket}/${da}`;
+      const arrivo = `${bucket}/${nuovo}`;
+      if (!file.has(arrivo)) {
+        if (!file.has(vecchio)) throw new Error(`File non trovato: ${da}`);
+        file.set(arrivo, file.get(vecchio));
+      }
+      if (!file.has(arrivo)) throw new Error(`File non trovato: ${nuovo}`);
+      await aggiornaRiferimento(nuovo);
+      file.delete(vecchio);
+      return nuovo;
+    },
+
     ascolta(elenco, callback) {
+      pronto();
+      for (const tabella of elenco) richiediTabella(tabella);
       const ascoltatore = { tabelle: new Set(elenco), callback };
       ascoltatori.add(ascoltatore);
       return () => ascoltatori.delete(ascoltatore);
