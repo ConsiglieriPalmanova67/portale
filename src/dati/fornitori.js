@@ -69,6 +69,26 @@ export function pagamentiPerAnno({ ids, spese, esercizi, conti }) {
     .map(({ anno, centesimi: c, voci }) => ({ anno, totale: c / 100, voci: voci.sort(perData) }));
 }
 
+// Le fatture dei fornitori `ids`, per anno di gestione, dalla più recente. Il totale è imponibile più IVA.
+// `aRendiconto`: di quell'anno c'è già il consuntivo, quindi le stesse spese sono anche nei pagamenti (e non si sommano).
+export function fatturePerAnno({ ids, fatture, esercizi }) {
+  const consuntivi = new Set(esercizi.filter((e) => e.tipo === 'consuntivo').map((e) => e.anno));
+  const cercati = new Set(ids);
+  const anni = new Map();
+  for (const f of fatture) {
+    if (!cercati.has(f.fornitore_id)) continue;
+    if (!anni.has(f.anno)) anni.set(f.anno, { anno: f.anno, aRendiconto: consuntivi.has(f.anno), centesimi: 0, voci: [] });
+    const gruppo = anni.get(f.anno);
+    const totale = centesimi(f.imponibile) + centesimi(f.iva);
+    gruppo.centesimi += totale;
+    gruppo.voci.push({ ...f, totale: totale / 100 });
+  }
+  const recenti = (a, b) => String(b.data).localeCompare(String(a.data)) || String(b.numero).localeCompare(String(a.numero), 'it', { numeric: true });
+  return [...anni.values()]
+    .sort((a, b) => b.anno - a.anno)
+    .map(({ centesimi: c, voci, ...gruppo }) => ({ ...gruppo, totale: c / 100, voci: voci.sort(recenti) }));
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // I campi del modulo → { valori pronti per il database, errori leggibili }. I campi vuoti sono sempre ammessi.
@@ -134,9 +154,9 @@ export function unisci(destinazioneId, sorgenteId, fornitori) {
   return [sorgente, ...unite].map((f) => ({ id: f.id, principale_id: destinazioneId }));
 }
 
-// Si elimina solo una voce senza spese, documenti e voci unite: le altre si chiudono con la data di fine.
-export const eliminabile = (id, { spese, documenti, fornitori }) => !spese.some((s) => s.fornitore_id === id)
-  && !documenti.some((d) => d.fornitore_id === id) && !fornitori.some((f) => f.principale_id === id);
+// Si elimina solo una voce senza spese, fatture, documenti e voci unite: le altre si chiudono con la data di fine.
+export const eliminabile = (id, { spese, fatture, documenti, fornitori }) => ![...spese, ...fatture, ...documenti].some((r) => r.fornitore_id === id)
+  && !fornitori.some((f) => f.principale_id === id);
 
 // L'errore dice che nel database manca la migrazione 022 (colonne nuove o tipi di documento nuovi)?
 export function mancaMigrazione(errore) {
@@ -149,12 +169,17 @@ export function mancaMigrazione(errore) {
 export const schedaAssente = (fornitori) => fornitori.length > 0 && !Object.hasOwn(fornitori[0], 'tipi_intervento');
 
 export const AVVISO_MIGRAZIONE = 'Nel database manca la migrazione 022_fornitori: lanciala dal SQL Editor di Supabase, poi ricarica la pagina.';
+export const AVVISO_FATTURE = AVVISO_MIGRAZIONE.replace('022_fornitori', '027_fatture');
+
+// L'errore dice che nel database manca la tabella delle fatture (migrazione 027)?
+const mancaTabellaFatture = (messaggio) => /public\.fatture\b/.test(messaggio) && /(does not exist|schema cache)/i.test(messaggio);
 
 // Un errore del deposito → la frase da mostrare.
 export function spiegaErrore(errore) {
   const messaggio = String(errore?.message ?? errore ?? '');
   // Postgres grezzo, il deposito Supabase («questi dati», codice 23505) e quello della modalità prova
   if (/duplicate key|unique constraint|esiste già una riga con (denominazione|questi dati)/i.test(messaggio)) return 'Esiste già un fornitore con questo nome.';
+  if (mancaTabellaFatture(messaggio)) return AVVISO_FATTURE;
   if (mancaMigrazione(errore)) return AVVISO_MIGRAZIONE;
   return messaggio;
 }

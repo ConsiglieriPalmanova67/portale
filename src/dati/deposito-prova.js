@@ -23,6 +23,7 @@ const PREDEFINITI = {
   documenti: () => ({ anno: null, data_documento: null, assemblea_id: null, nome_file: null, note: null, fornitore_id: null, creato_il: new Date().toISOString() }),
   fornitori: () => ({ tipi_intervento: [], stato: 'in_servizio', principale_id: null }),
   custodi: () => ({ inizio_rapporto: null, fine_rapporto: null, email: null, telefono: null, cellulare: null, orari: [], orari_note: null, note: null }),
+  fatture: () => ({ protocollo: null, descrizione: null }),
   partite_terzi: () => ({ controparte: null, protocollo: null }),
   estrazioni: () => ({ tipo: 'fascicolo_rendiconto', stato: 'indice', modello: null, pagine: null, mappa: null, correzioni: {}, token_ingresso: 0, token_uscita: 0, creato_il: new Date().toISOString() }),
   estrazioni_blocchi: () => ({ parte: null, stato: 'in_attesa', dati: null, errore: null, tentativi: 0, token_ingresso: 0, token_uscita: 0 }),
@@ -36,6 +37,7 @@ const UNICI = {
   conti: [['condominio_id', 'gruppo', 'sottoconto']],
   fornitori: [['condominio_id', 'denominazione']],
   consiglieri: [['condominio_id', 'utente_id']],
+  fatture: [['condominio_id', 'fornitore_id', 'numero', 'data']],
   teste_assemblea: [['assemblea_id', 'chiave']],
   punti_odg: [['assemblea_id', 'ordine']],
   presenze: [['assemblea_id', 'testa_id']],
@@ -58,7 +60,7 @@ const AMMESSI = {
   estrazioni_blocchi: { stato: ['in_attesa', 'in_corso', 'fatto', 'errore'] },
 };
 // colonne che non possono restare vuote
-const OBBLIGATORI = { documenti: ['titolo', 'tipo', 'file_path'], custodi: ['nominativo'],estrazioni: ['documento_id', 'anno'], estrazioni_blocchi: ['estrazione_id', 'sezione', 'pagina_da', 'pagina_a'] };
+const OBBLIGATORI = { documenti: ['titolo', 'tipo', 'file_path'], custodi: ['nominativo'], fatture: ['fornitore_id', 'anno', 'numero', 'data', 'imponibile', 'iva'], estrazioni: ['documento_id', 'anno'], estrazioni_blocchi: ['estrazione_id', 'sezione', 'pagina_da', 'pagina_a'] };
 
 // tabella eliminata → [tabella figlia, colonna che la collega]
 const CASCATA = {

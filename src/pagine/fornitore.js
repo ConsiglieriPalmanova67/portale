@@ -6,8 +6,8 @@ import { esc, euro, data } from '../ui/html.js';
 import { creaEsecutore } from '../ui/esegui.js';
 import { conferma } from './assemblea/comuni.js';
 import {
-  TIPI_INTERVENTO, STATI_FORNITORE, nomeFornitore, statoFornitore, elencoFornitori, pagamentiPerAnno, controllaFornitore,
-  nomeDoppio, numeriTelefono, unisci, eliminabile, schedaAssente, spiegaErrore, AVVISO_MIGRAZIONE,
+  TIPI_INTERVENTO, STATI_FORNITORE, nomeFornitore, statoFornitore, elencoFornitori, pagamentiPerAnno, fatturePerAnno,
+  controllaFornitore, nomeDoppio, numeriTelefono, unisci, eliminabile, schedaAssente, spiegaErrore, AVVISO_MIGRAZIONE,
 } from '../dati/fornitori.js';
 import { etichettaStato, nomiTipi } from './fornitori.js';
 import { htmlDocumenti, azioneDocumento, salvaDocumento } from './fornitore-documenti.js';
@@ -56,7 +56,7 @@ function lettura(f, puoEliminare) {
     ${f.note ? `<p class="nota">${conACapo(f.note)}</p>` : ''}
     <p><button type="button" data-azione="modifica">Modifica la scheda</button>
       ${puoEliminare ? '<button type="button" class="secondario" data-azione="elimina">Elimina il fornitore</button>'
-    : '<span class="nota">Ha pagamenti, documenti o voci unite, quindi non si elimina: quando la collaborazione finisce metti la data di fine.</span>'}</p>`;
+    : '<span class="nota">Ha pagamenti, fatture, documenti o voci unite, quindi non si elimina: quando la collaborazione finisce metti la data di fine.</span>'}</p>`;
 }
 
 function modulo(f, nuovo) {
@@ -94,6 +94,27 @@ function unite(f, voce, altri) {
     </div>`;
 }
 
+// Le fatture ricevute, anno per anno: aperti gli anni senza consuntivo. Se la ditta non ne ha, la sezione non compare.
+function fattureRicevute(anni, nonLette) {
+  if (nonLette) return `<section><h2>Fatture ricevute</h2><p class="avviso">${esc(nonLette)}</p></section>`;
+  if (!anni.length) return '';
+  return `<section>
+    <h2>Fatture ricevute</h2>
+    ${anni.map((a) => `
+      <details class="gruppo" ${a.aRendiconto ? '' : 'open'}>
+        <summary><span>Fatture ${a.anno} (${a.aRendiconto ? 'anno già a rendiconto' : 'non ancora a rendiconto'})</span>
+          <span>${euro(a.totale)} · ${a.voci.length} ${a.voci.length === 1 ? 'fattura' : 'fatture'}</span></summary>
+        <div class="scorri"><table>
+          <thead><tr><th>Data</th><th>Numero</th><th>Descrizione</th><th class="num">Imponibile</th><th class="num">IVA</th><th class="num">Totale</th></tr></thead>
+          <tbody>${a.voci.map((v) => `<tr><td>${esc(data(v.data))}</td><td>${esc(v.numero)}</td><td>${esc(v.descrizione)}</td>
+            <td class="num">${euro(v.imponibile)}</td><td class="num">${euro(v.iva)}</td><td class="num">${euro(v.totale)}</td></tr>`).join('')}</tbody>
+        </table></div>
+      </details>`).join('')}
+    <p class="nota">Le fatture registrate dall'amministratore, anche se non ancora pagate. Non si sommano ai pagamenti qui sotto,
+      che vengono dai rendiconti.</p>
+  </section>`;
+}
+
 function pagamenti(anni) {
   return `
     <h2>Pagamenti per anno</h2>
@@ -117,6 +138,8 @@ export async function schedaFornitore(stato, contenitore, id) {
   stato.allUscita = () => { attiva = false; };
   let documenti = [];
   let nonLetti = null;
+  let fatture = [];
+  let fattureNonLette = null;
   const ctxDoc = { fornitoreId: id, documenti, tentativo: null, scrivi: null, mostra: null };
   let tentativoNuovo = null;
   // quello che si sta scrivendo nel modulo: dopo un salvataggio non riuscito la pagina si ridisegna e lo rimette
@@ -138,6 +161,18 @@ export async function schedaFornitore(stato, contenitore, id) {
       nonLetti = spiegaErrore(errore);
     }
     ctxDoc.documenti = documenti;
+  };
+  // la voce della scheda e quelle unite a lei: pagamenti e fatture sono di tutte
+  const idsDitta = () => [id, ...stato.dati.fornitori.filter((f) => f.principale_id === id).map((f) => f.id)];
+  const leggiFatture = async () => {
+    if (nuovo) return;
+    try {
+      fatture = await deposito.leggi('fatture', { fornitore_id: idsDitta() });
+      fattureNonLette = null;
+    } catch (errore) {
+      fatture = [];
+      fattureNonLette = spiegaErrore(errore);
+    }
   };
   const aggiornaFornitori = async () => {
     stato.dati.fornitori = await deposito.leggi('fornitori');
@@ -162,9 +197,9 @@ export async function schedaFornitore(stato, contenitore, id) {
     }
     const voci = elencoFornitori(d.fornitori);
     const voce = voci.find((v) => v.fornitore.id === id) ?? { unite: [] };
-    const ids = [id, ...voce.unite.map((u) => u.id)];
+    const ids = idsDitta();
     const anni = nuovo ? [] : pagamentiPerAnno({ ids, spese: d.spese, esercizi: d.esercizi, conti: d.conti });
-    const puoEliminare = !nuovo && eliminabile(id, { spese: d.spese, documenti, fornitori: d.fornitori });
+    const puoEliminare = !nuovo && eliminabile(id, { spese: d.spese, fatture, documenti, fornitori: d.fornitori });
     corpo.innerHTML = `
       <header class="testata">
         <h1>${nuovo ? 'Nuovo fornitore' : esc(nomeFornitore(f))}</h1>
@@ -174,13 +209,14 @@ export async function schedaFornitore(stato, contenitore, id) {
       <section>${inModifica ? modulo(bozza ?? f, nuovo) : lettura(f, puoEliminare)}</section>
       ${nuovo ? '' : `
         <section>${unite(f, voce, voci.filter((v) => v.fornitore.id !== id))}</section>
+        ${fattureRicevute(fatturePerAnno({ ids, fatture, esercizi: d.esercizi }), fattureNonLette)}
         <section>${pagamenti(anni)}</section>
         <section>${htmlDocumenti({ documenti, nonLetti, anno: stato.oggi.slice(0, 4) })}</section>`}`;
     if (inModifica) corpo.querySelector('#forn-modulo [name="ragione_sociale"]')?.focus();
   };
   const ricarica = async () => {
     await aggiornaFornitori();
-    await leggiDocumenti();
+    await Promise.all([leggiDocumenti(), leggiFatture()]);
     disegna();
   };
   const { esegui, mostra } = creaEsecutore(contenitore.querySelector('#forn-errore'), ricarica);
@@ -273,6 +309,6 @@ export async function schedaFornitore(stato, contenitore, id) {
     });
   });
 
-  await leggiDocumenti();
+  await Promise.all([leggiDocumenti(), leggiFatture()]);
   disegna();
 }

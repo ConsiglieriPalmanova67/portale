@@ -138,6 +138,18 @@ function contabilitaProva() {
     ...preventivo('es-2026', 'pv26', { c1: '-2500.00', c2: '-500.00', c4: '-1900.00', c7: '-800.00', c3: '-950.00', c5: '-450.00', c6: '-6400.00' }),
   ];
 
+  // Fatture del 2026, che non ha ancora il consuntivo. Nella scheda di f1: tre fatture (una sulla voce unita f5, una con
+  // la data dell'anno prima) e una nota di credito, in tutto 2.440,00.
+  const fattura = (n, fornitore_id, numero, data, descrizione, imponibile, iva) =>
+    ({ id: `fa${n}`, fornitore_id, anno: 2026, protocollo: `FA${n}`, numero, data, descrizione, imponibile, iva });
+  const fatture = [
+    fattura(1, 'f1', '512', '2025-12-31', 'Pulizia straordinaria delle cantine', '300.00', '66.00'),
+    fattura(2, 'f1', '48', '2026-03-31', 'Pulizia scale primo trimestre', '900.00', '198.00'),
+    fattura(3, 'f5', '97', '2026-06-30', 'Pulizia scale secondo trimestre', '900.00', '198.00'),
+    fattura(4, 'f5', '3/NC', '2026-07-10', 'Nota di credito: due passaggi non fatti', '-100.00', '-22.00'),
+    fattura(5, 'f2', 'A/120', '2026-04-15', 'Canone di manutenzione, primo semestre', '430.00', '43.00'),
+  ];
+
   // Situazione patrimoniale a fine 2025: attività e passività coincidono (11.230,75).
   const voce = (lato, ordine, nome, importo) => ({ id: `sp-${lato}-${ordine}`, esercizio_id: 'es-2025', lato, ordine, voce: nome, importo });
   const stato_patrimoniale = [
@@ -157,7 +169,7 @@ function contabilitaProva() {
     partita(5, 'debito', 'GAS FINTO S.R.L.', 'Conguaglio gas di dicembre', '1980.25'),
     partita(6, 'debito', null, 'Ritenute d\'acconto da versare', '300.00'),
   ];
-  return { esercizi, conti, fornitori, spese, stato_patrimoniale, partite_terzi };
+  return { esercizi, conti, fornitori, spese, fatture, stato_patrimoniale, partite_terzi };
 }
 
 export function datiProva() {
