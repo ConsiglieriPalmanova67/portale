@@ -7,9 +7,11 @@ import { schedaSpese } from './contabilita/spese.js';
 import { schedaRaffronto } from './contabilita/raffronto.js';
 import { schedaPatrimoniale } from './contabilita/patrimoniale.js';
 import { schedaAndamento } from './contabilita/andamento.js';
+import { schedaPerCondomino } from './contabilita/ripartizione.js';
 
 const SCHEDE = [
   { id: 'spese', titolo: 'Spese', disegna: schedaSpese },
+  { id: 'condomini', titolo: 'Per condomino', disegna: schedaPerCondomino },
   { id: 'raffronto', titolo: 'Preventivo / consuntivo', disegna: schedaRaffronto },
   { id: 'patrimoniale', titolo: 'Situazione patrimoniale', disegna: schedaPatrimoniale },
   { id: 'andamento', titolo: 'Andamento negli anni', disegna: schedaAndamento },
