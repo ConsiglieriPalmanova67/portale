@@ -22,7 +22,7 @@ export function paginaFornitori(stato, contenitore) {
   const ultimoAnno = new Map(voci.map(({ fornitore, unite }) => [fornitore.id,
     pagamentiPerAnno({ ids: [fornitore.id, ...unite.map((u) => u.id)], spese: d.spese, esercizi: d.esercizi, conti: d.conti })[0] ?? null]));
 
-  contenitore.innerHTML = `
+  contenitore.innerHTML = `<div class="fornitori-pagina">
     <header class="testata">
       <h1>Fornitori</h1>
       <p class="nota">Le ditte che lavorano o hanno lavorato per il condominio. Nell'elenco ci sono anche i fornitori letti dai
@@ -39,7 +39,8 @@ export function paginaFornitori(stato, contenitore) {
     <div class="scorri"><table>
       <thead><tr><th>Fornitore</th><th>Tipo di intervento</th><th>Stato</th><th>Telefono</th><th class="num">Ultimo anno pagato</th></tr></thead>
       <tbody id="forn-righe"></tbody>
-    </table></div>`;
+    </table></div>
+  </div>`;
 
   const riga = ({ fornitore: f, unite }) => {
     const nome = nomeFornitore(f);

@@ -488,6 +488,7 @@ button.piccolo { font-size: 0.78rem; padding: 0.1rem 0.5rem; min-height: 1.7rem;
 .tab-unita .filtri-colonna input[data-tabella] { min-width: 3.5rem; }
 .tab-unita td.attenzione { color: var(--neg); }
 .pagina:has(#unita-pagina) { max-width: none; }
+.pagina:has(.fornitori-pagina) { max-width: none; }
 .tab-unita th, .tab-unita td { padding-left: 0.45rem; padding-right: 0.45rem; }
 .tab-unita td.num { white-space: nowrap; }
 button.ordina { all: unset; cursor: pointer; display: inline; font: inherit; color: inherit; }
