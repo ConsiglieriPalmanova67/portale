@@ -36,14 +36,8 @@ export function dividi(importo, pesi) {
   return new Map(quote.map((q) => [q.chiave, Math.sign(importo) * q.centesimi || 0]));
 }
 
-// Le spese di un esercizio divise tra le unità.
-// → { gruppi: [{ nome, tabella, totale, totaleTabella, pesi: Map unità → millesimi, quote: Map unità → centesimi }],
-//     personali: [{ descrizione, importo, unita_id }], nonRipartite: [{ gruppo, descrizione, importo }],
-//     unita: Map id → { totale, rendiconto, differenza }, totali: { spese, ripartite, personali, nonRipartite, rendiconto, differenza } }
-// `rendiconto` è il totale di gestione scritto nel riparto dell'amministratore, `differenza` = rendiconto − calcolo:
-// null se l'esercizio non ha il riparto. Si divide per la somma vera della tabella, che non sempre è 1000.
-export function ripartisci(dati, esercizioId) {
-  const contoPerId = new Map(dati.conti.map((c) => [c.id, c]));
+// I millesimi maggiori di zero delle unità che esistono: pesiPerTabella = Map tabella → Map unità → millesimi.
+function millesimiPerTabella(dati) {
   const tabellaPerId = new Map(dati.tabelle_millesimali.map((t) => [t.id, t]));
   const note = new Set(dati.unita.map((u) => u.id));
   const pesiPerTabella = new Map();
@@ -53,7 +47,30 @@ export function ripartisci(dati, esercizioId) {
     if (!pesiPerTabella.has(m.tabella_id)) pesiPerTabella.set(m.tabella_id, new Map());
     pesiPerTabella.get(m.tabella_id).set(m.unita_id, valore);
   }
+  return { tabellaPerId, pesiPerTabella };
+}
 
+// Le quote dell'archivio raccolte per pagamento: → Map id del pagamento → [quote]
+export function quotePerPagamento(quote) {
+  const perPagamento = new Map();
+  for (const q of quote) {
+    if (!perPagamento.has(q.pagamento_id)) perPagamento.set(q.pagamento_id, []);
+    perPagamento.get(q.pagamento_id).push(q);
+  }
+  return perPagamento;
+}
+
+export const SENZA_FORNITURA = 'Senza fornitura';
+
+// Le spese di un esercizio divise tra le unità.
+// → { gruppi: [{ nome, tabella, totale, totaleTabella, pesi: Map unità → millesimi, quote: Map unità → centesimi }],
+//     personali: [{ descrizione, importo, unita_id }], nonRipartite: [{ gruppo, descrizione, importo }],
+//     unita: Map id → { totale, rendiconto, differenza }, totali: { spese, ripartite, personali, nonRipartite, rendiconto, differenza } }
+// `rendiconto` è il totale di gestione scritto nel riparto dell'amministratore, `differenza` = rendiconto − calcolo:
+// null se l'esercizio non ha il riparto. Si divide per la somma vera della tabella, che non sempre è 1000.
+export function ripartisci(dati, esercizioId) {
+  const contoPerId = new Map(dati.conti.map((c) => [c.id, c]));
+  const { tabellaPerId, pesiPerTabella } = millesimiPerTabella(dati);
   const gruppi = new Map();
   const personali = [];
   const nonRipartite = [];
@@ -72,6 +89,42 @@ export function ripartisci(dati, esercizioId) {
     if (unita) personali.push({ descrizione: s.descrizione, importo, unita_id: unita.id });
     else nonRipartite.push({ gruppo: conto.gruppo, descrizione: s.descrizione, importo });
   }
+  return componi(dati, { gruppi, personali, nonRipartite, esercizioId });
+}
+
+// Lo stesso riparto dai pagamenti dell'archivio di un anno: ogni pagamento va alle colonne (o all'unità) scelte per lui.
+// I gruppi sono le colonne di millesimi, con le forniture che contengono (Map nome → centesimi). Il segno è quello dei
+// rendiconti (spesa = negativo). `esercizioId`: il consuntivo dell'anno con cui confrontare, se c'è.
+export function ripartisciPagamenti(dati, anno, esercizioId = null) {
+  const { tabellaPerId, pesiPerTabella } = millesimiPerTabella(dati);
+  const quotePer = quotePerPagamento(dati.quote_pagamento);
+  const note = new Set(dati.unita.map((u) => u.id));
+  const gruppi = new Map();
+  const personali = [];
+  const nonRipartite = [];
+  for (const p of dati.pagamenti) {
+    if (p.anno !== anno) continue;
+    const spesa = 0 - inCentesimi(p.importo);
+    const fornitura = p.fornitura || SENZA_FORNITURA;
+    const quote = quotePer.get(p.id) ?? [];
+    const parti = quote.length ? dividi(spesa, quote.map((q) => [q, Number(q.peso)])) : new Map([[null, spesa]]);
+    for (const [q, importo] of parti) {
+      const pesi = pesiPerTabella.get(q?.tabella_id);
+      if (pesi) {
+        const tabella = tabellaPerId.get(q.tabella_id);
+        if (!gruppi.has(tabella.id)) gruppi.set(tabella.id, { nome: tabella.nome, tabella, totale: 0, totaleTabella: somma([...pesi.values()]), pesi, forniture: new Map() });
+        const g = gruppi.get(tabella.id);
+        g.totale += importo;
+        g.forniture.set(fornitura, (g.forniture.get(fornitura) ?? 0) + importo);
+      } else if (note.has(q?.unita_id)) personali.push({ descrizione: p.descrizione, importo, unita_id: q.unita_id });
+      else nonRipartite.push({ gruppo: fornitura, descrizione: p.descrizione, importo });
+    }
+  }
+  return componi(dati, { gruppi, personali, nonRipartite, esercizioId });
+}
+
+// Dai totali dei gruppi alle quote delle unità, con il confronto con il riparto dell'amministratore.
+function componi(dati, { gruppi, personali, nonRipartite, esercizioId }) {
   const elenco = [...gruppi.values()].map((g) => ({ ...g, quote: dividi(g.totale, [...g.pesi]) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'it', { numeric: true }));
 

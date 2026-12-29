@@ -199,7 +199,7 @@ export async function schedaFornitore(stato, contenitore, id) {
     const voce = voci.find((v) => v.fornitore.id === id) ?? { unite: [] };
     const ids = idsDitta();
     const anni = nuovo ? [] : pagamentiPerAnno({ ids, spese: d.spese, esercizi: d.esercizi, conti: d.conti });
-    const puoEliminare = !nuovo && eliminabile(id, { spese: d.spese, fatture, documenti, fornitori: d.fornitori });
+    const puoEliminare = !nuovo && eliminabile(id, { spese: d.spese, pagamenti: d.pagamenti, fatture, documenti, fornitori: d.fornitori });
     corpo.innerHTML = `
       <header class="testata">
         <h1>${nuovo ? 'Nuovo fornitore' : esc(nomeFornitore(f))}</h1>

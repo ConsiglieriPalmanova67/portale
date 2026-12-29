@@ -150,6 +150,42 @@ function contabilitaProva() {
     fattura(5, 'f2', 'A/120', '2026-04-15', 'Canone di manutenzione, primo semestre', '430.00', '43.00'),
   ];
 
+  // Archivio dei pagamenti: le stesse spese dei due consuntivi, ognuna con la colonna di millesimi che la paga, poi il 2026
+  // finora (3.558,00): le fatture qui sopra, una bolletta divisa tra due colonne e una spesa personale.
+  const FORNITURE = { c1: 'Pulizie', c2: 'Giardino', c3: 'Ascensori', c4: 'Assicurazione', c5: 'Energia elettrica', c6: 'Gas metano' };
+  const GIORNI = { c1: ['06-30', '12-20'], c2: ['10-15'], c3: ['04-10'], c4: ['03-01'], c5: ['07-20'], c6: ['05-15', '11-15'] };
+  const quote_pagamento = [];
+  const pagamento = (id, campi, quote) => {
+    quote.forEach(([colonna, destinazione, peso], i) => quote_pagamento.push({ id: `q-${id}-${i + 1}`, pagamento_id: id, tabella_id: null, unita_id: null, [colonna]: destinazione, peso }));
+    return {
+      id, fornitore_id: null, fornitura: null, protocollo: null, numero_fattura: null, data_fattura: null, data_pagamento: null,
+      da_confermare: false, note: null, spesa_id: null, fattura_id: null, ...campi,
+    };
+  };
+  const pagamenti = [
+    ...[['es-2024', 2024], ['es-2025', 2025]].flatMap(([esercizio_id, anno]) => {
+      const usati = {};
+      return spese.filter((s) => s.esercizio_id === esercizio_id).map((s) => {
+        const n = usati[s.conto_id] ?? 0;
+        usati[s.conto_id] = n + 1;
+        const giorno = `${anno}-${GIORNI[s.conto_id][n]}`;
+        const conFattura = Boolean(s.fornitore_id) && s.conto_id !== 'c4';
+        return pagamento(`pag-${s.id}`, {
+          anno, fornitore_id: s.fornitore_id, fornitura: FORNITURE[s.conto_id], descrizione: s.descrizione, protocollo: s.protocollo, importo: (-Number(s.importo)).toFixed(2),
+          numero_fattura: conFattura ? `F-${s.id}` : null, data_fattura: conFattura ? giorno : null, data_pagamento: giorno, spesa_id: s.id,
+        }, [['tabella_id', conti.find((c) => c.id === s.conto_id).tabella_id, 1]]);
+      });
+    }),
+    ...fatture.map((f) => pagamento(`pag-${f.id}`, {
+      anno: f.anno, fornitore_id: f.fornitore_id, fornitura: f.fornitore_id === 'f2' ? 'Ascensori' : 'Pulizie', descrizione: f.descrizione, protocollo: f.protocollo,
+      numero_fattura: f.numero, data_fattura: f.data, importo: (Number(f.imponibile) + Number(f.iva)).toFixed(2), fattura_id: f.id,
+      da_confermare: ['fa1', 'fa5'].includes(f.id), note: f.id === 'fa1' ? 'Le cantine sono di tutti o solo della Torre 1?' : null,
+    }, f.id === 'fa1' ? [] : [['tabella_id', f.fornitore_id === 'f2' ? T_SCALA_A : T_GENERALI, 1]])),
+    pagamento('pag-luce', { anno: 2026, fornitura: 'Energia elettrica', descrizione: 'Luce delle scale e dell\'ascensore, primo semestre', data_pagamento: '2026-07-20', importo: '610.00' },
+      [['tabella_id', T_GENERALI, 70], ['tabella_id', T_SCALA_A, 30]]),
+    pagamento('pag-chiavi', { anno: 2026, fornitura: 'Altro', descrizione: 'Copia delle chiavi del portone', data_pagamento: '2026-05-06', importo: '35.00' }, [['unita_id', 'u04', 1]]),
+  ];
+
   // Situazione patrimoniale a fine 2025: attività e passività coincidono (11.230,75).
   const voce = (lato, ordine, nome, importo) => ({ id: `sp-${lato}-${ordine}`, esercizio_id: 'es-2025', lato, ordine, voce: nome, importo });
   const stato_patrimoniale = [
@@ -169,7 +205,7 @@ function contabilitaProva() {
     partita(5, 'debito', 'GAS FINTO S.R.L.', 'Conguaglio gas di dicembre', '1980.25'),
     partita(6, 'debito', null, 'Ritenute d\'acconto da versare', '300.00'),
   ];
-  return { esercizi, conti, fornitori, spese, fatture, stato_patrimoniale, partite_terzi };
+  return { esercizi, conti, fornitori, spese, fatture, pagamenti, quote_pagamento, stato_patrimoniale, partite_terzi };
 }
 
 export function datiProva() {

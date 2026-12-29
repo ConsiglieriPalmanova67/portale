@@ -154,8 +154,8 @@ export function unisci(destinazioneId, sorgenteId, fornitori) {
   return [sorgente, ...unite].map((f) => ({ id: f.id, principale_id: destinazioneId }));
 }
 
-// Si elimina solo una voce senza spese, fatture, documenti e voci unite: le altre si chiudono con la data di fine.
-export const eliminabile = (id, { spese, fatture, documenti, fornitori }) => ![...spese, ...fatture, ...documenti].some((r) => r.fornitore_id === id)
+// Si elimina solo una voce senza spese, pagamenti, fatture, documenti e voci unite: le altre si chiudono con la data di fine.
+export const eliminabile = (id, { spese, pagamenti = [], fatture, documenti, fornitori }) => ![...spese, ...pagamenti, ...fatture, ...documenti].some((r) => r.fornitore_id === id)
   && !fornitori.some((f) => f.principale_id === id);
 
 // L'errore dice che nel database manca la migrazione 022 (colonne nuove o tipi di documento nuovi)?

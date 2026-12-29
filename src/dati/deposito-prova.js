@@ -24,6 +24,11 @@ const PREDEFINITI = {
   fornitori: () => ({ tipi_intervento: [], stato: 'in_servizio', principale_id: null }),
   custodi: () => ({ inizio_rapporto: null, fine_rapporto: null, email: null, telefono: null, cellulare: null, orari: [], orari_note: null, note: null }),
   fatture: () => ({ protocollo: null, descrizione: null }),
+  pagamenti: () => ({
+    fornitore_id: null, fornitura: null, protocollo: null, numero_fattura: null, data_fattura: null, data_pagamento: null,
+    da_confermare: false, note: null, spesa_id: null, fattura_id: null,
+  }),
+  quote_pagamento: () => ({ tabella_id: null, unita_id: null, peso: 1 }),
   partite_terzi: () => ({ controparte: null, protocollo: null }),
   estrazioni: () => ({ tipo: 'fascicolo_rendiconto', stato: 'indice', modello: null, pagine: null, mappa: null, correzioni: {}, token_ingresso: 0, token_uscita: 0, creato_il: new Date().toISOString() }),
   estrazioni_blocchi: () => ({ parte: null, stato: 'in_attesa', dati: null, errore: null, tentativi: 0, token_ingresso: 0, token_uscita: 0 }),
@@ -38,6 +43,8 @@ const UNICI = {
   fornitori: [['condominio_id', 'denominazione']],
   consiglieri: [['condominio_id', 'utente_id']],
   fatture: [['condominio_id', 'fornitore_id', 'numero', 'data']],
+  pagamenti: [['spesa_id']],
+  quote_pagamento: [['pagamento_id', 'tabella_id'], ['pagamento_id', 'unita_id']],
   teste_assemblea: [['assemblea_id', 'chiave']],
   punti_odg: [['assemblea_id', 'ordine']],
   presenze: [['assemblea_id', 'testa_id']],
@@ -60,7 +67,7 @@ const AMMESSI = {
   estrazioni_blocchi: { stato: ['in_attesa', 'in_corso', 'fatto', 'errore'] },
 };
 // colonne che non possono restare vuote
-const OBBLIGATORI = { documenti: ['titolo', 'tipo', 'file_path'], custodi: ['nominativo'], fatture: ['fornitore_id', 'anno', 'numero', 'data', 'imponibile', 'iva'], estrazioni: ['documento_id', 'anno'], estrazioni_blocchi: ['estrazione_id', 'sezione', 'pagina_da', 'pagina_a'] };
+const OBBLIGATORI = { documenti: ['titolo', 'tipo', 'file_path'], custodi: ['nominativo'], fatture: ['fornitore_id', 'anno', 'numero', 'data', 'imponibile', 'iva'], pagamenti: ['anno', 'descrizione', 'importo'], quote_pagamento: ['pagamento_id', 'peso'], estrazioni: ['documento_id', 'anno'], estrazioni_blocchi: ['estrazione_id', 'sezione', 'pagina_da', 'pagina_a'] };
 
 // tabella eliminata → [tabella figlia, colonna che la collega]
 const CASCATA = {
@@ -69,6 +76,7 @@ const CASCATA = {
   punti_odg: [['voti', 'punto_id']],
   esercizi: [['stato_patrimoniale', 'esercizio_id'], ['partite_terzi', 'esercizio_id'], ['spese', 'esercizio_id'], ['posizioni', 'esercizio_id']],
   posizioni: [['rate', 'posizione_id']],
+  pagamenti: [['quote_pagamento', 'pagamento_id']],
   documenti: [['estrazioni', 'documento_id']],
   estrazioni: [['estrazioni_blocchi', 'estrazione_id']],
 };
@@ -76,6 +84,8 @@ const CASCATA = {
 const SVUOTA = {
   assemblee: [['documenti', 'assemblea_id'], ['todo', 'assemblea_id']],
   punti_odg: [['todo', 'punto_id']],
+  spese: [['pagamenti', 'spesa_id']],
+  fatture: [['pagamenti', 'fattura_id']],
 };
 
 const copia = (valore) => structuredClone(valore);
@@ -122,6 +132,12 @@ export function creaDepositoProva(iniziali = {}, fileIniziali = {}, { condominio
       }
       for (const [colonna, valori] of Object.entries(AMMESSI[tabella] ?? {})) {
         if (!valori.includes(riga[colonna])) throw new Error(`${tabella}: ${colonna} non è tra i valori ammessi.`);
+      }
+    }
+    if (tabella === 'quote_pagamento') {
+      for (const q of righe) {
+        if (Boolean(q.tabella_id) === Boolean(q.unita_id)) throw new Error('quote_pagamento: serve una colonna di millesimi oppure una unità.');
+        if (!(Number(q.peso) > 0)) throw new Error('quote_pagamento: il peso deve essere maggiore di zero.');
       }
     }
     if (tabella === 'deleghe') {

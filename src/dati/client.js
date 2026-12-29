@@ -66,7 +66,7 @@ export function quandoEsce(callback) {
   });
 }
 
-const TABELLE = ['unita', 'soggetti', 'titolarita', 'tabelle_millesimali', 'millesimi', 'esercizi', 'conti', 'fornitori', 'spese', 'posizioni', 'rate', 'consiglieri', 'stato_patrimoniale', 'partite_terzi', 'amministratori'];
+const TABELLE = ['unita', 'soggetti', 'titolarita', 'tabelle_millesimali', 'millesimi', 'esercizi', 'conti', 'fornitori', 'spese', 'posizioni', 'rate', 'consiglieri', 'stato_patrimoniale', 'partite_terzi', 'amministratori', 'pagamenti', 'quote_pagamento'];
 
 // Anagrafica e contabilità sono poche migliaia di righe: si caricano tutte all'ingresso.
 // I dati delle assemblee si leggono invece dal deposito quando servono, così sono sempre aggiornati.

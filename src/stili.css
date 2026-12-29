@@ -328,6 +328,16 @@ ul.scelti li { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
 .tab-conti td.rientro { padding-left: 1.75rem; }
 .tab-conti tfoot td { font-weight: 650; border-top: 2px solid var(--bordo); border-bottom: 0; }
 .tab-conti tr.sforamento td:first-child { box-shadow: inset 3px 0 0 var(--neg); }
+/* pagamenti: la colonna della proiezione si distingue dai numeri veri; le righe di «Chi paga» nel modulo */
+.tab-pagamenti .stima { font-style: italic; color: var(--tenue); }
+/* sul telefono la tabella scorre di lato, il modulo invece sta tutto nello schermo */
+.tab-pagamenti .modulo { max-width: calc(100vw - 5.5rem); }
+.chi-paga { min-width: 0; }
+.chi-paga p { margin: 0; }
+.parte { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.parte select { flex: 1 1 14rem; min-width: 0; }
+/* con una riga sola paga tutto quella colonna: la parte non serve */
+.parte:only-of-type [data-parte="peso"] { display: none; }
 .affiancate { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.75rem; align-items: start; }
 .variazione { display: block; font-size: 0.78rem; color: var(--tenue); }
 .variazione.neg { color: var(--neg); }

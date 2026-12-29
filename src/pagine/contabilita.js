@@ -8,23 +8,27 @@ import { schedaRaffronto } from './contabilita/raffronto.js';
 import { schedaPatrimoniale } from './contabilita/patrimoniale.js';
 import { schedaAndamento } from './contabilita/andamento.js';
 import { schedaPerCondomino } from './contabilita/ripartizione.js';
+import { schedaPagamenti } from './contabilita/pagamenti.js';
+import { conAnniArchivio } from '../dati/pagamenti.js';
 
+// `conEsercizio`: la scheda legge il consuntivo o il preventivo, quindi non serve a un anno che ha solo pagamenti
 const SCHEDE = [
-  { id: 'spese', titolo: 'Spese', disegna: schedaSpese },
+  { id: 'spese', titolo: 'Spese', disegna: schedaSpese, conEsercizio: true },
+  { id: 'pagamenti', titolo: 'Pagamenti', disegna: schedaPagamenti },
   { id: 'condomini', titolo: 'Per condomino', disegna: schedaPerCondomino },
-  { id: 'raffronto', titolo: 'Preventivo / consuntivo', disegna: schedaRaffronto },
-  { id: 'patrimoniale', titolo: 'Situazione patrimoniale', disegna: schedaPatrimoniale },
+  { id: 'raffronto', titolo: 'Preventivo / consuntivo', disegna: schedaRaffronto, conEsercizio: true },
+  { id: 'patrimoniale', titolo: 'Situazione patrimoniale', disegna: schedaPatrimoniale, conEsercizio: true },
   { id: 'andamento', titolo: 'Andamento negli anni', disegna: schedaAndamento },
 ];
 
 // Scelte fatte nelle schede (ordinamenti, ricerca…): restano mentre si passa da una scheda o da un anno all'altro.
 const memoria = {};
 
-const contenuto = (a) => (a.consuntivo && a.preventivo ? 'consuntivo e preventivo' : a.consuntivo ? 'solo consuntivo' : 'solo preventivo');
+const contenuto = (a) => (a.consuntivo && a.preventivo ? 'consuntivo e preventivo' : a.consuntivo ? 'solo consuntivo' : a.preventivo ? 'solo preventivo' : 'solo pagamenti');
 
 export function contabilita(stato, contenitore, parametro, schedaScelta) {
   const { dati } = stato;
-  const anni = eserciziPerAnno(dati.esercizi);
+  const anni = conAnniArchivio(eserciziPerAnno(dati.esercizi), dati.pagamenti);
   if (!anni.length) {
     contenitore.innerHTML = '<p class="nota">Nessun esercizio caricato.</p>';
     return;
@@ -38,7 +42,7 @@ export function contabilita(stato, contenitore, parametro, schedaScelta) {
   contenitore.innerHTML = `
     <header class="testata">
       <h1>Contabilità</h1>
-      <p class="nota">Dati importati dai rendiconti e dai preventivi dell'amministratore: sola consultazione.</p>
+      <p class="nota">Dati importati dai rendiconti e dai preventivi dell'amministratore, in sola consultazione. Nella scheda «Pagamenti» invece le spese si possono correggere e aggiungere.</p>
     </header>
     <div class="filtri">
       <label class="interruttore">Anno
@@ -54,6 +58,10 @@ export function contabilita(stato, contenitore, parametro, schedaScelta) {
   });
   // sugli schermi stretti le schede scorrono: quella scelta deve restare in vista
   contenitore.querySelector('.schede [aria-current="page"]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (scheda.conEsercizio && !anno.consuntivo && !anno.preventivo) {
+    contenitore.querySelector('#conti-scheda').innerHTML = `<p class="avviso">Per il ${esc(anno.anno)} non sono caricati né il consuntivo né il preventivo: ci sono solo i pagamenti, nella loro scheda.</p>`;
+    return;
+  }
   memoria[scheda.id] ??= {};
   scheda.disegna({ stato, dati, anni, anno, memoria: memoria[scheda.id] }, contenitore.querySelector('#conti-scheda'));
 }
