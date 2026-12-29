@@ -2,8 +2,11 @@
 // I file stanno nel bucket privato `documenti`, in <anno o "senza-anno">/<id del documento>.<estensione>.
 // Nell'elenco compaiono anche, in sola lettura, le convocazioni delle assemblee e i verbali con un file:
 // restano gestiti dalle loro pagine, ma l'archivio è il punto unico in cui trovarli.
+// Una fattura si collega al suo fornitore: lo stesso PDF si vede qui e nella scheda della ditta.
 import { deposito } from '../dati/client.js';
-import { ARCHIVIO_DOCUMENTI, TIPI_DOCUMENTO, TIPI_DEI_FORNITORI, CATEGORIE_DOCUMENTO, LIMITE_FILE, ePdf, percorsoDocumento, archivioUnico, filtraArchivio, quadroPerAnno, assembleaDi } from '../dati/documenti.js';
+import { ARCHIVIO_DOCUMENTI, TIPI_DOCUMENTO, TIPI_DEI_FORNITORI, CATEGORIE_DOCUMENTO, LIMITE_FILE, controllaDocumento, percorsoDocumento, archivioUnico, filtraArchivio, quadroPerAnno, assembleaDi } from '../dati/documenti.js';
+import { elencoFornitori, nomeFornitore } from '../dati/fornitori.js';
+import { cercaDitta } from '../dati/pagamenti.js';
 import { esc, data } from '../ui/html.js';
 import { creaEsecutore, estensione } from '../ui/esegui.js';
 import { titoloAssemblea, conferma, apriFile } from './assemblea/comuni.js';
@@ -22,7 +25,7 @@ function voceDocumento(v, estrazioni) {
   // per convocazioni e verbali l'azione (crea l'assemblea, crea i to-do) sta accanto all'etichetta della scheda;
   // fatture e contratti dei fornitori non sono fascicoli di rendiconto: niente estrazione dei dati
   const azione = ['convocazione', 'verbale', ...TIPI_DEI_FORNITORI].includes(v.tipo) ? '' : azioneEstrazione(v.documento, estrazioni, v.chiave);
-  const dettagli = [v.data ? data(v.data) : '', v.note ?? ''].filter(Boolean);
+  const dettagli = [v.fornitore ?? '', v.data ? data(v.data) : '', v.note ?? ''].filter(Boolean);
   return `
     <div class="doc-voce">
       <button type="button" class="collegamento" data-azione="scarica" data-chiave="${chiave}" title="Apri il file">${esc(v.titolo)}</button>
@@ -47,6 +50,10 @@ export async function documenti(stato, contenitore, categoria) {
   const sezione = Object.hasOwn(CATEGORIE_DOCUMENTO, categoria ?? '') ? CATEGORIE_DOCUMENTO[categoria] : null;
   const filtri = { categoria: sezione ? categoria : '', tipo: '', testo: '' };
   const tipiVisibili = Object.entries(TIPI_DOCUMENTO).filter(([tipo]) => !sezione || sezione.tipi.includes(tipo));
+  const conDitte = tipiVisibili.some(([tipo]) => TIPI_DEI_FORNITORI.includes(tipo));
+  const perDitta = filtri.categoria === 'fatture';
+  // una voce unita a un'altra vale come la ditta principale
+  const ditta = cercaDitta(stato.dati.fornitori);
   let voci = [];
   // id del documento in modifica; null = modulo per caricarne uno nuovo
   let inModifica = null;
@@ -59,14 +66,14 @@ export async function documenti(stato, contenitore, categoria) {
     <section class="doc-principale">
     <header class="testata">
       <h1>${sezione ? `Documenti — ${esc(sezione.nome)}` : 'Documenti'}</h1>
-      <p class="nota">${sezione ? `Solo i documenti di tipo ${esc(sezione.tipi.map((t) => TIPI_DOCUMENTO[t].toLowerCase()).join(', '))}, anno per anno.`
+      <p class="nota">${sezione?.nota ? esc(sezione.nota) : sezione ? `Solo i documenti di tipo ${esc(sezione.tipi.map((t) => TIPI_DOCUMENTO[t].toLowerCase()).join(', '))}, anno per anno.`
         : 'L\'archivio dei documenti del condominio, anno per anno: il bilancio (preventivo e consuntivo) e, per ogni assemblea, convocazione e verbale.'}
         Un documento si carica dal riquadro a sinistra.</p>
     </header>
     <div id="doc-errore" class="avviso grave" role="alert" hidden></div>
     <div class="filtri">
       ${tipiVisibili.length > 1 ? `<select id="doc-tipo" aria-label="Filtra per tipo">${scelte([['', 'Tutti i tipi'], ...tipiVisibili], '')}</select>` : ''}
-      <input type="search" id="doc-cerca" placeholder="Cerca per titolo" aria-label="Cerca per titolo">
+      <input type="search" id="doc-cerca" placeholder="Cerca per titolo${conDitte ? ' o fornitore' : ''}" aria-label="Cerca per titolo${conDitte ? ' o fornitore' : ''}">
     </div>
     <div id="doc-importazione"></div>
     <div id="doc-elenco"><p class="nota">Caricamento…</p></div>
@@ -109,8 +116,13 @@ export async function documenti(stato, contenitore, categoria) {
         ${r.assemblea ? voce('Delibere', `<a href="#/assemblee/${encodeURIComponent(r.assemblea.id)}/odg">Esiti e delibere dei punti all'ordine del giorno</a>`) : ''}
       </article>`;
     // altri documenti: una scheda per tipo (Regolamento, Comunicazioni, poi tutti gli altri)
-    const schedeAltri = (altri) => [...new Set(altri.map((v) => TITOLI_ALTRI[v.tipo] ?? 'Altri documenti'))].map((titolo) => `
+    const schedePerTipo = (altri) => [...new Set(altri.map((v) => TITOLI_ALTRI[v.tipo] ?? 'Altri documenti'))].map((titolo) => `
       <article class="doc-scheda"><h3>${esc(titolo)}</h3>${cella(altri.filter((v) => (TITOLI_ALTRI[v.tipo] ?? 'Altri documenti') === titolo), '', estrazioniDi)}</article>`).join('');
+    // nella sezione Fatture una scheda per ditta, in ordine alfabetico, con la fattura più recente in alto
+    const schedePerDitta = (fatture) => [...new Set(fatture.map((v) => v.fornitore ?? ''))].sort((a, b) => a.localeCompare(b, 'it', { numeric: true })).map((nome) => `
+      <article class="doc-scheda"><h3>${esc(nome || 'Senza fornitore')}</h3>${cella(fatture.filter((v) => (v.fornitore ?? '') === nome)
+        .sort((a, b) => (b.data ?? '').localeCompare(a.data ?? '')).map((v) => ({ ...v, fornitore: null })), '', estrazioniDi)}</article>`).join('');
+    const schedeAltri = perDitta ? schedePerDitta : schedePerTipo;
     $('#doc-elenco').innerHTML = `
       <p class="nota">${visibili.length} di ${voci.length} documenti.</p>
       ${quadro.map((g) => `
@@ -124,27 +136,43 @@ export async function documenti(stato, contenitore, categoria) {
         </section>`).join('') || `<p class="nota">${voci.length ? 'Nessun documento corrisponde ai filtri.' : 'Nessun documento in archivio: caricane uno dal riquadro a sinistra.'}</p>`}`;
   }
 
+  // una fattura (o un contratto) è di una ditta e di un anno di competenza, non di un'assemblea
+  function adattaAlTipo(form) {
+    const diDitta = TIPI_DEI_FORNITORI.includes(form.tipo.value);
+    form.querySelector('#doc-ditta').hidden = !diDitta;
+    form.querySelector('#doc-assemblea').hidden = diDitta;
+    form.querySelector('#doc-anno').textContent = diDitta ? 'Anno di competenza' : 'Anno';
+    form.fornitore_id.required = diDitta;
+    form.anno.required = diDitta;
+    form.anno.placeholder = diDitta ? '' : 'Facoltativo';
+    form.titolo.placeholder = `Per esempio: ${diDitta ? 'Fattura 123 del 15/03/2026' : 'Rendiconto consuntivo 2025'}`;
+  }
+
   function disegnaModulo() {
     const doc = inModifica ? d.documenti.find((x) => x.id === inModifica) : null;
     if (inModifica && !doc) inModifica = null;
     // un documento nuovo caricato da una sezione nasce del primo tipo della sezione
-    const v = doc ?? { titolo: '', tipo: sezione?.tipi[0] ?? 'altro', anno: '', data_documento: '', assemblea_id: '', note: '' };
+    const v = doc ?? { titolo: '', tipo: sezione?.tipi[0] ?? 'altro', anno: '', data_documento: '', assemblea_id: '', fornitore_id: '', note: '' };
+    const ditte = elencoFornitori(stato.dati.fornitori).map(({ fornitore: f }) => [f.id, nomeFornitore(f)]);
     $('#doc-modulo').innerHTML = `
-      <h2>${doc ? 'Modifica il documento' : 'Carica un documento'}</h2>
+      <h2>${doc ? 'Modifica il documento' : perDitta ? 'Carica una fattura' : 'Carica un documento'}</h2>
       <form class="modulo" id="modulo-documento">
         <label class="largo">${doc ? `Sostituisci il file <span class="nota">(facoltativo: ora c'è ${esc(doc.nome_file ?? 'un file')})</span>` : 'File PDF'}
           <input type="file" name="file" accept="application/pdf,.pdf" ${doc ? '' : 'required'}></label>
         <p class="avviso largo" id="doc-peso" role="status" hidden></p>
-        <label class="largo">Titolo <input type="text" name="titolo" required value="${esc(v.titolo)}" placeholder="Per esempio: Rendiconto consuntivo 2025"></label>
-        <label>Tipo <select name="tipo">${scelte(Object.entries(TIPI_DOCUMENTO).filter(([t]) => !TIPI_DEI_FORNITORI.includes(t) || t === doc?.tipo), v.tipo)}</select></label>
-        <label>Anno <input type="number" name="anno" min="1900" max="2100" step="1" value="${esc(v.anno)}" placeholder="Facoltativo"></label>
+        <label class="largo">Titolo <input type="text" name="titolo" required value="${esc(v.titolo)}"></label>
+        <label>Tipo <select name="tipo">${scelte(Object.entries(TIPI_DOCUMENTO).filter(([t]) => t !== 'contratto' || t === doc?.tipo), v.tipo)}</select></label>
+        <label id="doc-ditta">Fornitore <select name="fornitore_id">${scelte([['', 'Scegli il fornitore…'], ...ditte], ditta(v.fornitore_id)?.id)}</select>
+          <span class="nota">Se non c'è, <a href="#/fornitori/nuovo">aggiungilo in Fornitori</a>.</span></label>
+        <label><span id="doc-anno">Anno</span> <input type="number" name="anno" min="1900" max="2100" step="1" value="${esc(v.anno)}"></label>
         <label>Data del documento <input type="date" name="data_documento" min="1900-01-01" max="2100-12-31" value="${esc(v.data_documento)}"></label>
-        <label>Assemblea collegata <select name="assemblea_id">${scelte([['', 'Nessuna'], ...d.assemblee.map((a) => [a.id, titoloAssemblea(a)])], v.assemblea_id)}</select></label>
+        <label id="doc-assemblea">Assemblea collegata <select name="assemblea_id">${scelte([['', 'Nessuna'], ...d.assemblee.map((a) => [a.id, titoloAssemblea(a)])], v.assemblea_id)}</select></label>
         <label class="largo">Note <input type="text" name="note" value="${esc(v.note)}" placeholder="Facoltative"></label>
         <div class="azioni"><button type="submit">${doc ? 'Salva le modifiche' : 'Carica il documento'}</button>
           ${doc ? '<button type="button" class="secondario" data-azione="annulla">Annulla</button>' : ''}</div>
         <p class="errore" role="alert"></p>
       </form>`;
+    adattaAlTipo($('#modulo-documento'));
   }
 
   // Dopo una scrittura si ridisegna solo l'elenco: il modulo resta com'è, così dopo un errore i dati inseriti non si perdono.
@@ -153,7 +181,7 @@ export async function documenti(stato, contenitore, categoria) {
       deposito.leggi('estrazioni').catch(() => null)]);
     if (!attiva) return;
     Object.assign(d, { documenti: documentiLetti, verbali, estrazioni, assemblee: assemblee.sort((a, b) => (a.data < b.data ? 1 : -1)) });
-    voci = archivioUnico({ ...d, titoloAssemblea }).filter((v) => v.origine === 'documento');
+    voci = archivioUnico({ ...d, titoloAssemblea, nomeDitta: (id) => nomeFornitore(ditta(id)) }).filter((v) => v.origine === 'documento');
     disegnaElenco();
   };
   const { esegui, mostra } = creaEsecutore($('#doc-errore'), carica);
@@ -166,6 +194,7 @@ export async function documenti(stato, contenitore, categoria) {
   pagina.onchange = (evento) => {
     const form = evento.target.form;
     if (form?.id !== 'modulo-documento') return;
+    if (evento.target.name === 'tipo') adattaAlTipo(form);
     if (evento.target.name === 'file') {
       const file = evento.target.files[0];
       const peso = form.querySelector('#doc-peso');
@@ -260,10 +289,11 @@ export async function documenti(stato, contenitore, categoria) {
     const file = form.file.files[0] ?? null;
     const valori = {
       titolo: form.titolo.value.trim(), tipo: form.tipo.value, anno: form.anno.value ? Number(form.anno.value) : null,
-      data_documento: form.data_documento.value || null, assemblea_id: form.assemblea_id.value || null, note: form.note.value.trim() || null,
+      data_documento: form.data_documento.value || null, note: form.note.value.trim() || null,
+      // il collegamento che il modulo non mostra (assemblea o fornitore, secondo il tipo) resta com'è
+      ...(TIPI_DEI_FORNITORI.includes(form.tipo.value) ? { fornitore_id: form.fornitore_id.value || null } : { assemblea_id: form.assemblea_id.value || null }),
     };
-    errore.textContent = !valori.titolo ? 'Scrivi il titolo del documento.'
-      : valori.data_documento && !/^(19|20)\d\d-\d\d-\d\d$/.test(valori.data_documento) ? 'La data del documento non è valida: controlla l’anno (quattro cifre).' : !esistente && !file ? 'Scegli il file da caricare.' : file && !ePdf(file) ? 'Per ora si possono caricare solo file PDF.' : '';
+    errore.textContent = controllaDocumento(valori, { file, nuovo: !esistente });
     if (errore.textContent) return;
     if (file && file.size > LIMITE_FILE
       && !(await conferma(`Il file pesa ${megabyte(file.size)} MB: oltre ${megabyte(LIMITE_FILE)} MB l'archivio può rifiutarlo. Provare comunque a caricarlo?`, 'Carica comunque'))) return;

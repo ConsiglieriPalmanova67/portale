@@ -8,6 +8,7 @@ import { schedaCondomino } from './condomino.js';
 import { letturaVerbale } from './lettura-verbale.js';
 import { elencoTeste } from './teste.js';
 import { contabilita } from './contabilita.js';
+import { modalitaPagamento } from './modalita-pagamento.js';
 import { rappresentanti } from './consiglio.js';
 import { custode } from './custode.js';
 import { elencoAssemblee } from './assemblea/elenco.js';
@@ -41,6 +42,7 @@ const PAGINE = {
   millesimi: (c, parametro) => elencoUnita(stato, c, { tabella: parametro }),
   // #/contabilita/<anno>/<scheda>
   contabilita: (c, parametro, scheda) => contabilita(stato, c, parametro, scheda),
+  'modalita-pagamento': (c) => modalitaPagamento(stato, c),
   // #/documenti/<sezione>: solo i documenti di quella sezione (vedi CATEGORIE_DOCUMENTO)
   documenti: (c, parametro) => documenti(stato, c, parametro),
   // #/estrazione/<id dell'estrazione>/<scheda della revisione>
@@ -68,7 +70,7 @@ const VOCE_MENU = { millesimi: 'unita', deleghe: 'assemblee', estrazione: 'docum
 // nella seconda riga. Una sezione è [indirizzo dopo "#/", nome].
 const MENU = [
   { nome: 'Anagrafica', sezioni: [['unita', 'Unità immobiliari'], ['teste', 'Condomini'], ['fornitori', 'Fornitori']] },
-  { nome: 'Contabilità', sezioni: [['contabilita', 'Contabilità']] },
+  { nome: 'Contabilità', sezioni: [['contabilita', 'Spese e rendiconti'], ['modalita-pagamento', 'Modalità di pagamento']] },
   { nome: 'Documenti', sezioni: [['documenti', 'Tutti'], ...Object.entries(CATEGORIE_DOCUMENTO).map(([chiave, c]) => [`documenti/${chiave}`, c.nome])] },
   { nome: 'Rappresentanti', sezioni: [['amministratore', 'Amministratore'], ['consiglieri', 'Consiglieri'], ['custode', 'Custode']] },
   { nome: 'Assemblea', sezioni: [['assemblee', 'Storico assemblee'], ['delibere', 'Delibere'], ['verbali', 'Verbali']] },

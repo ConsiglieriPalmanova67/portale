@@ -13,4 +13,4 @@ export const TABELLE_TAPPA_1 = Object.freeze([
 
 // Tutte le tabelle i cui dati appartengono a un condominio: quelle della tappa 1 e quelle nate dopo (dalla 027),
 // che ricevono colonna, regola e trigger dalla loro stessa migrazione. Una tabella nuova si aggiunge qui.
-export const TABELLE_DEL_CONDOMINIO = Object.freeze([...TABELLE_TAPPA_1, 'fatture', 'pagamenti', 'quote_pagamento'].sort());
+export const TABELLE_DEL_CONDOMINIO = Object.freeze([...TABELLE_TAPPA_1, 'fatture', 'pagamenti', 'quote_pagamento', 'coordinate_bancarie'].sort());

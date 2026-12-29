@@ -29,6 +29,7 @@ const PREDEFINITI = {
     da_confermare: false, note: null, spesa_id: null, fattura_id: null,
   }),
   quote_pagamento: () => ({ tabella_id: null, unita_id: null, peso: 1 }),
+  coordinate_bancarie: () => ({ banca: null, causale: null, note: null }),
   partite_terzi: () => ({ controparte: null, protocollo: null }),
   estrazioni: () => ({ tipo: 'fascicolo_rendiconto', stato: 'indice', modello: null, pagine: null, mappa: null, correzioni: {}, token_ingresso: 0, token_uscita: 0, creato_il: new Date().toISOString() }),
   estrazioni_blocchi: () => ({ parte: null, stato: 'in_attesa', dati: null, errore: null, tentativi: 0, token_ingresso: 0, token_uscita: 0 }),
@@ -45,6 +46,7 @@ const UNICI = {
   fatture: [['condominio_id', 'fornitore_id', 'numero', 'data']],
   pagamenti: [['spesa_id']],
   quote_pagamento: [['pagamento_id', 'tabella_id'], ['pagamento_id', 'unita_id']],
+  coordinate_bancarie: [['condominio_id', 'iban']],
   teste_assemblea: [['assemblea_id', 'chiave']],
   punti_odg: [['assemblea_id', 'ordine']],
   presenze: [['assemblea_id', 'testa_id']],
@@ -67,7 +69,7 @@ const AMMESSI = {
   estrazioni_blocchi: { stato: ['in_attesa', 'in_corso', 'fatto', 'errore'] },
 };
 // colonne che non possono restare vuote
-const OBBLIGATORI = { documenti: ['titolo', 'tipo', 'file_path'], custodi: ['nominativo'], fatture: ['fornitore_id', 'anno', 'numero', 'data', 'imponibile', 'iva'], pagamenti: ['anno', 'descrizione', 'importo'], quote_pagamento: ['pagamento_id', 'peso'], estrazioni: ['documento_id', 'anno'], estrazioni_blocchi: ['estrazione_id', 'sezione', 'pagina_da', 'pagina_a'] };
+const OBBLIGATORI = { documenti: ['titolo', 'tipo', 'file_path'], custodi: ['nominativo'], fatture: ['fornitore_id', 'anno', 'numero', 'data', 'imponibile', 'iva'], pagamenti: ['anno', 'descrizione', 'importo'], quote_pagamento: ['pagamento_id', 'peso'], coordinate_bancarie: ['intestatario', 'iban'], estrazioni: ['documento_id', 'anno'], estrazioni_blocchi: ['estrazione_id', 'sezione', 'pagina_da', 'pagina_a'] };
 
 // tabella eliminata → [tabella figlia, colonna che la collega]
 const CASCATA = {

@@ -10,13 +10,15 @@ export const TIPI_DOCUMENTO = {
   regolamento: 'Regolamento', comunicazione: 'Comunicazione', fattura: 'Fattura', contratto: 'Contratto', altro: 'Altro',
 };
 
-// Fatture e contratti si caricano dalla scheda del fornitore (hanno `fornitore_id`), non dal modulo di Documenti.
+// Fatture e contratti sono di una ditta (`fornitore_id`) e di un anno di competenza. I contratti si caricano solo dalla
+// scheda del fornitore, le fatture anche da Documenti.
 export const TIPI_DEI_FORNITORI = ['fattura', 'contratto'];
 
 // Le sezioni della pagina Documenti (#/documenti/<categoria>): ognuna mostra solo i suoi tipi.
 export const CATEGORIE_DOCUMENTO = {
   assemblee: { nome: 'Assemblee', tipi: ['convocazione', 'verbale'] },
   rendiconti: { nome: 'Rendiconti', tipi: ['preventivo', 'rendiconto', 'riparto'] },
+  fatture: { nome: 'Fatture', tipi: ['fattura'], nota: 'I PDF delle fatture, anno per anno e ditta per ditta. Si vedono anche nella scheda del fornitore.' },
   regolamento: { nome: 'Regolamento', tipi: ['regolamento'] },
   comunicazioni: { nome: 'Comunicazioni', tipi: ['comunicazione'] },
 };
@@ -31,15 +33,30 @@ export const percorsoDocumento = (id, anno, estensione) => `${anno || 'senza-ann
 
 const annoDi = (giorno) => (giorno ? Number(String(giorno).slice(0, 4)) : null);
 
+// I valori del modulo di Documenti → il primo errore da mostrare, oppure '' se si può salvare.
+// `nuovo`: il documento non c'è ancora, quindi serve il file. Fatture e contratti vogliono la ditta e l'anno di competenza.
+export function controllaDocumento(valori, { file = null, nuovo = true } = {}) {
+  if (!valori.titolo) return 'Scrivi il titolo del documento.';
+  if (valori.data_documento && !/^(19|20)\d\d-\d\d-\d\d$/.test(valori.data_documento)) return 'La data del documento non è valida: controlla l’anno (quattro cifre).';
+  if (TIPI_DEI_FORNITORI.includes(valori.tipo)) {
+    if (!valori.fornitore_id) return 'Scegli il fornitore.';
+    if (!Number.isInteger(valori.anno) || valori.anno < 1900 || valori.anno > 2100) return 'Scrivi l’anno di competenza (quattro cifre).';
+  }
+  if (nuovo && !file) return 'Scegli il file da caricare.';
+  return file && !ePdf(file) ? 'Per ora si possono caricare solo file PDF.' : '';
+}
+
 // Elenco unico: i documenti caricati nell'archivio, più le convocazioni delle assemblee e i verbali con un file,
-// che restano gestiti dalle loro pagine (qui sono in sola lettura).
+// che restano gestiti dalle loro pagine (qui sono in sola lettura). `nomeDitta`: dall'id di un fornitore al suo nome.
 // → [{ chiave, origine: 'documento'|'convocazione'|'verbale', titolo, tipo, anno, data, assemblea, bucket, percorso,
-//      nomeFile, note, documento (la riga di `documenti`, solo per origine 'documento') }]
-export function archivioUnico({ documenti, assemblee, verbali, titoloAssemblea }) {
+//      nomeFile, note, fornitore (il nome, solo per i documenti di una ditta), documento (la riga di `documenti`,
+//      solo per origine 'documento') }]
+export function archivioUnico({ documenti, assemblee, verbali, titoloAssemblea, nomeDitta = () => null }) {
   const assembleaPerId = new Map(assemblee.map((a) => [a.id, a]));
   return [
     ...documenti.map((d) => ({
       chiave: `documento:${d.id}`, origine: 'documento', titolo: d.titolo, tipo: d.tipo, anno: d.anno ?? null, data: d.data_documento ?? null,
+      fornitore: d.fornitore_id ? nomeDitta(d.fornitore_id) || null : null,
       assemblea: assembleaPerId.get(d.assemblea_id) ?? null, bucket: ARCHIVIO_DOCUMENTI, percorso: d.file_path, nomeFile: d.nome_file ?? null, note: d.note ?? null, documento: d,
     })),
     ...assemblee.filter((a) => a.convocazione_path).map((a) => ({
@@ -56,12 +73,13 @@ export function archivioUnico({ documenti, assemblee, verbali, titoloAssemblea }
   ];
 }
 
-// filtri: categoria (chiave di CATEGORIE_DOCUMENTO), tipo (chiave di TIPI_DOCUMENTO) e testo (cercato nel titolo);
-// quelli vuoti non filtrano.
+// filtri: categoria (chiave di CATEGORIE_DOCUMENTO), tipo (chiave di TIPI_DOCUMENTO) e testo (cercato nel titolo e nel
+// nome del fornitore); quelli vuoti non filtrano.
 export function filtraArchivio(voci, { categoria = '', tipo = '', testo = '' }) {
   const cercato = normalizza(testo.trim());
   const tipi = Object.hasOwn(CATEGORIE_DOCUMENTO, categoria) ? CATEGORIE_DOCUMENTO[categoria].tipi : null;
-  return voci.filter((v) => (!tipi || tipi.includes(v.tipo)) && (!tipo || v.tipo === tipo) && (!cercato || normalizza(v.titolo).includes(cercato)));
+  return voci.filter((v) => (!tipi || tipi.includes(v.tipo)) && (!tipo || v.tipo === tipo)
+    && (!cercato || normalizza(v.titolo).includes(cercato) || normalizza(v.fornitore).includes(cercato)));
 }
 
 // → [{ anno (numero oppure null), voci }] dall'anno più recente; i documenti senza anno in fondo.

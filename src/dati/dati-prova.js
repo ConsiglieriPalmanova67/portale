@@ -265,9 +265,14 @@ export function datiProva() {
       telefono: null, cellulare: null, orari: [], orari_note: null, note: 'Andato in pensione.' },
   ];
 
+  // Contabilità › Modalità di pagamento: l'IBAN è quello degli esempi, non di un conto vero
+  const coordinate_bancarie = [
+    { id: 'coord1', intestatario: 'Condominio di fantasia', iban: 'IT60X0542811101000000123456', banca: 'Banca di prova', causale: 'Numero della rata, unità e cognome', note: null },
+  ];
+
   const anagrafica = { unita, soggetti, titolarita, tabelle_millesimali, millesimi };
   return conPrefisso(nelCondominio({
-    ...anagrafica, ...contabilitaProva(), posizioni, rate, consiglieri, custodi,
+    ...anagrafica, ...contabilitaProva(), posizioni, rate, consiglieri, custodi, coordinate_bancarie,
     ...assembleeProva(anagrafica, { proprieta: T_PROPRIETA, scalaA: T_SCALA_A }),
   }, CONDOMINIO_PROVA), CONDOMINIO_PROVA);
 }

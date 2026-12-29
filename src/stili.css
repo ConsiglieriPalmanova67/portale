@@ -413,7 +413,8 @@ tr.totale td { background: var(--riga); }
    così in fondo alla pagina il riquadro non viene spinto sotto la barra */
 .doc-laterale { position: sticky; top: calc(var(--altezza-barra, 4.5rem) + 0.75rem); max-height: calc(100vh - var(--altezza-barra, 4.5rem) - 4.75rem); overflow-y: auto; }
 .doc-laterale h2 { margin-top: 0; font-size: 1.05rem; }
-.doc-laterale .modulo { grid-template-columns: 1fr; }
+.doc-laterale .modulo { grid-template-columns: minmax(0, 1fr); }
+.doc-laterale .modulo :is(select, input[type="file"]) { width: 100%; min-width: 0; }
 .doc-anno { margin-bottom: 1.75rem; }
 .doc-voce { display: grid; gap: 0.15rem; justify-items: start; padding: 0.35rem 0; border-bottom: 1px dashed var(--linea); }
 .doc-voce:last-child { border-bottom: 0; }
@@ -428,6 +429,15 @@ button.collegamento { background: none; border: 0; padding: 0; color: var(--prim
 .doc-riga { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem; }
 .doc-scheda { background: var(--carta); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 0.85rem 1rem; display: grid; gap: 0.6rem; align-content: start; box-shadow: var(--ombra); }
 .doc-scheda.bilancio { border-top: 3px solid var(--primario); }
+/* Contabilità › Modalità di pagamento */
+.coordinate { max-width: 42rem; margin-bottom: 1rem; }
+.coordinate h2 { margin: 0; }
+.coordinate dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.45rem 1.25rem; align-items: baseline; margin: 0; }
+.coordinate dt { color: var(--tenue); }
+.coordinate dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.coordinate .iban { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* nel modulo l'IBAN si deve leggere tutto, per confrontarlo con il documento */
+#modalita-pagina label:has(input[name="iban"]) { grid-column: 1 / -1; max-width: 28rem; }
 .doc-scheda.da-collegare { border-color: var(--avviso-bordo); background: var(--avviso-sfondo); }
 .doc-scheda h3 { margin: 0; font-size: 0.95rem; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; }
 .doc-campo { display: grid; gap: 0.1rem; }

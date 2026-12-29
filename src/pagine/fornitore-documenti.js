@@ -1,5 +1,6 @@
 // Fatture e contratti di un fornitore: PDF nell'archivio dei documenti (bucket `documenti`, righe con `fornitore_id`),
-// raggruppati per anno di competenza. Si vedono anche in Documenti → Tutti.
+// raggruppati per anno di competenza. Si vedono anche in Documenti (le fatture
+// nella sezione Fatture, da cui pure si caricano).
 import { deposito } from '../dati/client.js';
 import { ARCHIVIO_DOCUMENTI, TIPI_DOCUMENTO, TIPI_DEI_FORNITORI, LIMITE_FILE, ePdf, percorsoDocumento, raggruppaPerAnno } from '../dati/documenti.js';
 import { esc, data } from '../ui/html.js';
