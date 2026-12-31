@@ -14,12 +14,18 @@ const ORDINI = {
 };
 
 // Da dove si calcola: i pagamenti dell'archivio, se l'anno ne ha; altrimenti le voci del consuntivo. Poi il preventivo.
-function fontiDellAnno(dati, anno) {
+export function fontiDellAnno(dati, anno) {
   const archivio = dati.pagamenti.some((p) => p.anno === anno.anno);
   const fonti = [];
   if (archivio || anno.consuntivo) fonti.push({ id: 'consuntivo', nome: anno.consuntivo ? TIPI_ESERCIZIO.consuntivo : 'Pagamenti finora', esercizio: anno.consuntivo, archivio });
   if (anno.preventivo) fonti.push({ id: 'preventivo', nome: TIPI_ESERCIZIO.preventivo, esercizio: anno.preventivo, archivio: false });
   return fonti;
+}
+
+// I proprietari si guardano alla fine dell'esercizio (oggi, se è ancora aperto).
+export function dataProprietari(anno, esercizio, oggi) {
+  const fine = esercizio?.fine ?? `${anno}-12-31`;
+  return fine < oggi ? fine : oggi;
 }
 
 export function schedaPerCondomino(ctx, contenitore) {
@@ -32,9 +38,7 @@ export function schedaPerCondomino(ctx, contenitore) {
   const conRendiconto = totali.rendiconto !== null;
   const inNegativo = totali.spese < 0;
   const fonte = scelta.id === 'preventivo' ? 'preventivo' : 'rendiconto';
-  // i proprietari alla fine dell'esercizio (oggi, se l'esercizio è ancora aperto)
-  const fine = esercizio?.fine ?? `${anno.anno}-12-31`;
-  const quando = fine < stato.oggi ? fine : stato.oggi;
+  const quando = dataProprietari(anno.anno, esercizio, stato.oggi);
   // l'archivio si può correggere: se non torna più con le voci del rendiconto lo si dice
   const vociRendiconto = archivio && esercizio ? dati.spese.filter((s) => s.esercizio_id === esercizio.id) : [];
   const nelRendiconto = vociRendiconto.reduce((s, v) => s + inCentesimi(v.importo), 0);

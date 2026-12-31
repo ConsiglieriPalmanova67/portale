@@ -1,23 +1,23 @@
-// Scheda di un condomino (#/condomini/<id del soggetto>): unità e titoli, millesimi per tabella, situazione
-// contabile e, per ogni assemblea, presenza, deleghe rilasciate e ricevute, voto su ogni punto.
+// Scheda di un condomino (#/condomini/<id del soggetto>), a tutta larghezza: in cima chi è, i contatti e i numeri principali;
+// sotto, millesimi e spese (condomino/spese.js) e, a fianco, unità, saldi e assemblee (condomino/assemblee.js).
 // Anagrafica e contabilità sono già in memoria; i dati delle assemblee si leggono dal deposito all'apertura.
-import { esc, euro, millesimi, data, ora, RUOLI, segno, linkCondomino, linkEmail } from '../ui/html.js';
+import { esc, euro, millesimi, data, RUOLI, segno, linkCondomino, linkEmail } from '../ui/html.js';
 import { deposito, caricaDati } from '../dati/client.js';
 import * as controlla from '../dati/contatti.js';
-import { statoSeduta } from '../assemblea/seduta.js';
 import { perCodice, costruisciModello } from '../dati/modello.js';
 import { TIPI } from './unita.js';
+import { sezioneSpese } from './condomino/spese.js';
+import { sezioneAssemblee } from './condomino/assemblee.js';
+import { tastoApri, SENZA_TASTO, rigaDi, apriChiudi } from './condomino/righe.js';
 
-const VOTI = { favorevole: ['Favorevole', 'stato-presente'], contrario: ['Contrario', 'stato-respinto'], astenuto: ['Astenuto', 'stato-avviso'] };
-const STATI_ASSEMBLEA = { bozza: 'in preparazione', in_corso: 'in corso', chiusa: 'chiusa' };
 const etichetta = (testo, classe = '') => `<span class="etichetta ${classe}">${esc(testo)}</span>`;
-const quando = (a) => `${data(a.data)}${a.ora ? ` ore ${esc(String(a.ora).slice(0, 5))}` : ''}`;
+const somma = (righe, campo) => righe.reduce((t, p) => t + Math.round(Number(p[campo] ?? 0) * 100), 0) / 100;
 
 export function schedaCondomino(stato, contenitore, id) {
   const { modello, dati } = stato;
   const soggetto = modello.soggetti.get(id);
   if (!soggetto) {
-    contenitore.innerHTML = `<p>Condomino non trovato. <a href="#/unita">Torna alle unità</a></p>`;
+    contenitore.innerHTML = `<p>Condomino non trovato. <a href="#/condomini">Torna ai condomini</a></p>`;
     return;
   }
 
@@ -31,159 +31,125 @@ export function schedaCondomino(stato, contenitore, id) {
   const correnti = titoli.filter((t) => t.quale === 'in corso').sort((a, b) => perCodice(a.unita, b.unita));
   const altriTitoli = titoli.filter((t) => t.quale !== 'in corso').sort((a, b) => perCodice(a.unita, b.unita));
   const proprie = correnti.filter((t) => t.ruolo === 'proprietario').map((t) => t.unita);
-  const mieTeste = modello.teste.filter((t) => t.soggetti.some((s) => s.id === id));
   const consigliere = dati.consiglieri.find((c) => c.soggetto_id === id && (!c.fine_mandato || c.fine_mandato >= stato.oggi));
+  // come vota in assemblea si dice solo se non è ovvio: quando vota con altri o con più teste
+  const mieTeste = modello.teste.filter((t) => t.soggetti.some((s) => s.id === id));
+  const votaConAltri = mieTeste.length > 1 || mieTeste.some((t) => t.soggetti.length > 1);
+  const { anni, ultimo, saldo } = saldiPerAnno(dati, id);
 
-  const contitolari = (u, ruolo) => [...u.proprietari, ...u.altri].filter((v) => v.soggetto.id !== id && v.ruolo === ruolo).map((v) => linkCondomino(v.soggetto)).join(', ');
-  const tabelle = modello.tabelle.filter((t) => proprie.some((u) => u.millesimi[t.id] > 0));
-  const dettaglioUnita = proprie.length > 1 && proprie.length <= 6;
-
-  const posizioni = dati.posizioni.filter((p) => p.soggetto_id === id);
-  // il preventivo di un anno vale solo finché non c'è il consuntivo dello stesso anno
-  const conPosizioni = dati.esercizi.filter((e) => posizioni.some((p) => p.esercizio_id === e.id));
-  const esercizi = conPosizioni.filter((e) => e.tipo === 'consuntivo' || !conPosizioni.some((c) => c.tipo === 'consuntivo' && c.anno === e.anno))
-    .sort((a, b) => b.anno - a.anno);
-  const somma = (righe, campo) => righe.reduce((t, p) => t + Math.round(Number(p[campo] ?? 0) * 100), 0) / 100;
-  const codiceUnita = new Map(modello.unita.map((u) => [u.id, u.codice]));
-
-  contenitore.innerHTML = `
-    <p><a href="#/unita">← Unità</a></p>
-    <header class="testata">
-      <h1>${esc(soggetto.denominazione)}</h1>
-      <p>${consigliere ? etichetta(`Consigliere${consigliere.carica ? ` — ${consigliere.carica}` : ''}`, 'stato-delega') : ''}</p>
-      ${soggetto.note ? `<p class="nota">${esc(soggetto.note)}</p>` : ''}
+  contenitore.innerHTML = `<div class="condomino-pagina">
+    <header class="condomino-testa">
+      <div class="chi">
+        <a class="nota" href="#/condomini">← Condomini</a>
+        <div class="nome"><h1>${esc(soggetto.denominazione)}</h1>${consigliere ? etichetta(`Consigliere${consigliere.carica ? ` — ${consigliere.carica}` : ''}`, 'stato-delega') : ''}</div>
+        <div id="condomino-contatti"></div>
+        ${votaConAltri ? `<p class="nota">In assemblea vota come ${mieTeste.map((t) => `${esc(t.etichetta)} (${millesimi(t.proprieta)} millesimi)`).join('; ')}</p>` : ''}
+        ${soggetto.note ? `<p class="nota">${esc(soggetto.note)}</p>` : ''}
+      </div>
+      <div class="numeri">
+        <div><span class="nota">Millesimi di proprietà</span><span class="valore">${proprie.length ? millesimi(proprie.reduce((s, u) => s + u.proprieta, 0)) : '—'}</span>
+          <span class="nota">${proprie.length ? `${proprie.length} unità${proprie.some((u) => u.proprietari.length > 1) ? ', con comproprietà' : ''}` : 'nessuna unità in proprietà'}</span></div>
+        <div id="condomino-quota"></div>
+        <div><span class="nota">Saldo${ultimo ? ` a fine ${esc(ultimo.anno)}` : ''}</span><span class="valore ${segno(saldo)}">${saldo === null ? '—' : euro(saldo)}</span>
+          <span class="nota">${saldo === null ? 'nessun rendiconto' : `${saldo < 0 ? 'da versare' : saldo > 0 ? 'a credito' : 'in pari'}, dal rendiconto`}</span></div>
+        <div id="condomino-partecipazione"><span class="nota">Assemblee frequentate</span><span class="valore">…</span></div>
+      </div>
     </header>
 
-    <div class="riquadri">
-      <div class="riquadro"><span class="nota">Unità in proprietà</span><span class="valore">${proprie.length}</span></div>
-      <div class="riquadro"><span class="nota">Millesimi di proprietà</span><span class="valore">${millesimi(proprie.reduce((s, u) => s + u.proprieta, 0))}</span>
-        <span class="nota">somma delle sue unità${proprie.some((u) => u.proprietari.length > 1) ? ', alcune in comproprietà' : ''}</span></div>
-      ${mieTeste.map((t) => `<div class="riquadro"><span class="nota">In assemblea vota come</span><span>${esc(t.etichetta)}</span>
-        <span class="nota">${millesimi(t.proprieta)} millesimi · ${t.unita.length} unità</span></div>`).join('')}
+    <div class="condomino-corpo">
+      <section id="condomino-spese"></section>
+      <div class="condomino-lato">
+        <section>
+          <h2>Unità</h2>
+          ${elencoUnita(correnti, altriTitoli, id)}
+        </section>
+        <section id="condomino-saldi">
+          <h2>Saldi con l'amministratore</h2>
+          ${tabellaSaldi(anni, modello.unita)}
+        </section>
+        <section>
+          <h2>Assemblee</h2>
+          <div id="condomino-assemblee"><p class="nota">Caricamento delle assemblee…</p></div>
+        </section>
+      </div>
     </div>
+  </div>`;
 
-    <section id="condomino-contatti"></section>
+  // le zone si prendono adesso: se intanto si apre un altro condomino, la risposta in ritardo non finisce nella sua pagina
+  const [contatti, quota, spese, saldi, partecipazione, assemblee] = ['contatti', 'quota', 'spese', 'saldi', 'partecipazione', 'assemblee']
+    .map((n) => contenitore.querySelector(`#condomino-${n}`));
+  contattiCondomino(stato, contatti, soggetto);
+  sezioneSpese(stato, spese, id, (html) => { quota.innerHTML = html; });
+  const anniAperti = new Set();
+  saldi.onclick = (evento) => {
+    const tasto = evento.target.closest('button[data-apri]');
+    if (tasto) apriChiudi(saldi, tasto, anniAperti);
+  };
 
-    <h2>Unità</h2>
-    <div class="scorri"><table>
-      <thead><tr><th>Unità</th><th>Tipo</th><th>Titolo</th><th>Dal</th><th>Con</th><th class="num">Millesimi proprietà</th></tr></thead>
-      <tbody>${correnti.map((t) => `
-        <tr>
-          <td><a href="#/unita/${encodeURIComponent(t.unita.codice)}"><strong>${esc(t.unita.codice)}</strong></a></td>
-          <td>${esc(TIPI[t.unita.tipo] ?? '')}</td>
-          <td>${RUOLI[t.ruolo]}</td><td>${data(t.dal)}</td>
-          <td>${contitolari(t.unita, t.ruolo)}</td>
-          <td class="num">${t.ruolo === 'proprietario' ? millesimi(t.unita.proprieta) : ''}</td>
-        </tr>`).join('') || '<tr><td colspan="6" class="nota">Nessuna unità con titolo in corso.</td></tr>'}</tbody>
-    </table></div>
-    ${altriTitoli.length ? `
-      <details class="assenti"><summary>Titoli cessati o futuri (${altriTitoli.length})</summary>
-        <div class="scorri"><table>
-          <thead><tr><th>Unità</th><th>Titolo</th><th>Dal</th><th>Al</th><th>Stato</th></tr></thead>
-          <tbody>${altriTitoli.map((t) => `<tr class="spento"><td><a href="#/unita/${encodeURIComponent(t.unita.codice)}">${esc(t.unita.codice)}</a></td>
-            <td>${RUOLI[t.ruolo]}</td><td>${data(t.dal)}</td><td>${data(t.al)}</td><td>${t.quale === 'futuro' ? 'non ancora iniziato' : 'cessato'}</td></tr>`).join('')}</tbody>
-        </table></div>
-      </details>` : ''}
-
-    <h2>Millesimi per tabella</h2>
-    <div class="scorri"><table>
-      <thead><tr><th>Tabella</th>${dettaglioUnita ? proprie.map((u) => `<th class="num">${esc(u.codice)}</th>`).join('') : ''}<th class="num">Totale</th><th class="num">Totale tabella</th><th class="num">Quota</th></tr></thead>
-      <tbody>${tabelle.map((t) => {
-        const totale = proprie.reduce((s, u) => s + (u.millesimi[t.id] ?? 0), 0);
-        const quota = Number(t.totale_dichiarato) ? (100 * totale) / Number(t.totale_dichiarato) : null;
-        return `<tr><td><a href="#/millesimi/${t.id}">${esc(t.nome)}</a></td>
-          ${dettaglioUnita ? proprie.map((u) => `<td class="num">${u.millesimi[t.id] ? millesimi(u.millesimi[t.id]) : ''}</td>`).join('') : ''}
-          <td class="num"><strong>${millesimi(totale)}</strong></td><td class="num">${millesimi(t.totale_dichiarato)}</td>
-          <td class="num">${quota === null ? '' : `${quota.toLocaleString('it-IT', { maximumFractionDigits: 2 })}%`}</td></tr>`;
-      }).join('') || `<tr><td colspan="${dettaglioUnita ? proprie.length + 4 : 4}" class="nota">Nessun millesimo: non è proprietario di unità.</td></tr>`}</tbody>
-    </table></div>
-
-    <h2>Situazione contabile</h2>
-    ${esercizi.length ? `<div class="scorri"><table>
-      <thead><tr><th>Esercizio</th><th>Unità</th><th class="num">Totale gestione</th><th class="num">Saldo precedente</th><th class="num">Rate versate</th><th class="num">Saldo finale</th></tr></thead>
-      <tbody>${esercizi.map((e) => { const righe = posizioni.filter((p) => p.esercizio_id === e.id).sort((a, b) => (codiceUnita.get(a.unita_id) ?? '').localeCompare(codiceUnita.get(b.unita_id) ?? '', 'it', { numeric: true })); return righe.map((p) => `
-        <tr><td>${e.anno}${e.tipo === 'preventivo' ? ' preventivo' : ''}</td><td>${esc(codiceUnita.get(p.unita_id) ?? '')}${p.ruolo && p.ruolo !== 'proprietario' ? ` ${etichetta(RUOLI[p.ruolo] ?? p.ruolo)}` : ''}</td>
-          <td class="num ${segno(p.totale_gestione)}">${euro(p.totale_gestione)}</td><td class="num ${segno(p.saldo_precedente)}">${euro(p.saldo_precedente)}</td>
-          <td class="num">${e.tipo === 'consuntivo' ? euro(p.rate_versate) : ''}</td><td class="num ${segno(p.saldo_finale)}"><strong>${euro(p.saldo_finale)}</strong></td></tr>`).join('')
-        + (righe.length > 1 ? `<tr class="totale"><td colspan="2"><strong>Totale ${e.anno}${e.tipo === 'preventivo' ? ' (preventivo)' : ''}</strong></td>${['totale_gestione', 'saldo_precedente'].map((c) => `<td class="num ${segno(somma(righe, c))}"><strong>${euro(somma(righe, c))}</strong></td>`).join('')}<td class="num"><strong>${e.tipo === 'consuntivo' ? euro(somma(righe, 'rate_versate')) : ''}</strong></td><td class="num ${segno(somma(righe, 'saldo_finale'))}"><strong>${euro(somma(righe, 'saldo_finale'))}</strong></td></tr>` : ''); }).join('')}</tbody>
-    </table></div>
-    <p class="nota">Saldo negativo = da versare; positivo = a credito. Per ogni anno vale il consuntivo; il preventivo compare solo per gli anni non ancora chiusi.</p>` : '<p class="nota">Nessuna posizione contabile intestata.</p>'}
-
-    <h2>Assemblee</h2>
-    <div id="condomino-assemblee"><p class="nota">Caricamento delle assemblee…</p></div>`;
-
-  contattiCondomino(stato, contenitore.querySelector('#condomino-contatti'), soggetto);
-
-  caricaAssemblee(stato, id).then((html) => {
-    const zona = contenitore.querySelector('#condomino-assemblee');
-    if (zona) zona.innerHTML = html;
+  sezioneAssemblee(stato, id).then(({ riepilogo: r, html }) => {
+    assemblee.innerHTML = html;
+    const come = [[r.persona, 'di persona'], [r.delega, 'per delega']].filter(([n]) => n).map(([n, modo]) => `${n} ${modo}`);
+    if (r.votazioni) come.push(`voti ${r.espressi} su ${r.votazioni}`);
+    partecipazione.innerHTML = `<span class="nota">Assemblee frequentate</span><span class="valore">${r.assemblee ? `${r.persona + r.delega} su ${r.assemblee}` : '—'}</span>
+      <span class="nota">${r.assemblee ? come.join(', ') : 'nessuna presenza registrata'}</span>`;
   }).catch((errore) => {
-    const zona = contenitore.querySelector('#condomino-assemblee');
-    if (zona) zona.innerHTML = `<p class="avviso grave" role="alert">Non è stato possibile leggere le assemblee: ${esc(errore.message)}</p>`;
+    assemblee.innerHTML = `<p class="avviso grave" role="alert">Non è stato possibile leggere le assemblee: ${esc(errore.message)}</p>`;
+    partecipazione.querySelector('.valore').textContent = '—';
   });
 }
 
-async function caricaAssemblee(stato, id) {
-  const { modello, dati } = stato;
-  const [assemblee, teste, presenze, deleghe, punti] = await Promise.all(
-    ['assemblee', 'teste_assemblea', 'presenze', 'deleghe', 'punti_odg'].map((t) => deposito.leggi(t)),
-  );
-  const coinvolte = assemblee.filter((a) => teste.some((t) => t.assemblea_id === a.id && t.soggetti.includes(id)))
-    .sort((a, b) => b.data.localeCompare(a.data));
-  if (!coinvolte.length) return '<p class="nota">Non risulta in nessuna assemblea registrata nel portale (le teste di un\'assemblea si fissano all\'apertura della seduta).</p>';
-  const puntiDi = (a) => punti.filter((p) => p.assemblea_id === a.id).sort((x, y) => x.ordine - y.ordine);
-  const idPunti = coinvolte.flatMap(puntiDi).map((p) => p.id);
-  const voti = idPunti.length ? await deposito.leggi('voti', { punto_id: idPunti }) : [];
-  const conMillesimi = (testa, tabellaId) => testa.unita.some((u) => dati.millesimi.some((m) => m.unita_id === u && m.tabella_id === tabellaId && Number(m.valore) > 0));
-
-  return coinvolte.map((a, i) => {
-    const suoi = teste.filter((t) => t.assemblea_id === a.id);
-    const seduta = statoSeduta({
-      assemblea: a, teste: suoi, presenze: presenze.filter((p) => p.assemblea_id === a.id), deleghe: deleghe.filter((d) => d.assemblea_id === a.id),
-      millesimi: dati.millesimi, tabellaProprietaId: modello.tabellaProprieta?.id,
-    });
-    const mie = seduta.righe.filter((r) => r.testa.soggetti.includes(id));
-    const aperta = a.stato !== 'bozza';
-    return `
-      <details class="gruppo" ${i === 0 ? 'open' : ''}>
-        <summary><span>Assemblea ${esc(a.tipo)} del ${quando(a)}</span><span class="nota">${STATI_ASSEMBLEA[a.stato] ?? esc(a.stato)}</span></summary>
-        <div class="scheda-assemblea">
-          ${mie.map((r) => schedaTesta(r, seduta, a, aperta)).join('')}
-          ${puntiDi(a).length ? `<div class="scorri"><table>
-            <thead><tr><th>Punto all'ordine del giorno</th><th>Suo voto</th><th>Esito</th></tr></thead>
-            <tbody>${puntiDi(a).map((p) => `<tr><td>${p.ordine}. ${esc(p.testo)}</td><td>${mie.map((r) => votoSulPunto(r, p, voti, conMillesimi)).join('<br>')}</td>
-              <td>${p.votato_il ? (p.esito?.approvato ? etichetta('approvato', 'stato-presente') : etichetta('respinto', 'stato-respinto')) : ''}</td></tr>`).join('')}</tbody>
-          </table></div>` : '<p class="nota">Nessun punto all\'ordine del giorno registrato.</p>'}
-          <p><a href="#/assemblee/${encodeURIComponent(a.id)}">Apri l'assemblea</a></p>
-        </div>
-      </details>`;
-  }).join('');
+// Una riga per unità con il titolo in corso; quelli cessati o futuri si aprono in fondo.
+function elencoUnita(correnti, altriTitoli, id) {
+  const contitolari = (u, ruolo) => [...u.proprietari, ...u.altri].filter((v) => v.soggetto.id !== id && v.ruolo === ruolo).map((v) => linkCondomino(v.soggetto)).join(', ');
+  const riga = (t, dettagli) => `<li><span><a href="#/unita/${encodeURIComponent(t.unita.codice)}"><strong>${esc(t.unita.codice)}</strong></a> ${esc(TIPI[t.unita.tipo] ?? '')}</span>
+    <span class="nota">${[RUOLI[t.ruolo], ...dettagli.filter(Boolean)].join(' ')}</span></li>`;
+  const inCorso = correnti.map((t) => {
+    const altri = contitolari(t.unita, t.ruolo);
+    return riga(t, [t.dal && `dal ${data(t.dal)}`, altri && `con ${altri}`]);
+  });
+  const passati = altriTitoli.map((t) => riga(t, [t.dal && `dal ${data(t.dal)}`, t.al && `al ${data(t.al)}`, t.quale === 'futuro' && '(non ancora iniziato)']));
+  return `<div class="scorri">
+    <ul class="righe-unita">${inCorso.join('') || '<li class="nota">Nessuna unità con titolo in corso.</li>'}</ul>
+    ${passati.length ? `<details><summary>Titoli cessati o futuri (${passati.length})</summary><ul class="righe-unita">${passati.join('')}</ul></details>` : ''}
+  </div>`;
 }
 
-// Presenza della testa e deleghe in quella seduta.
-function schedaTesta(r, seduta, a, aperta) {
-  const condivisa = r.testa.soggetti.length > 1 ? `<p class="nota">Testa condivisa: ${esc(r.testa.etichetta)}</p>` : '';
-  let presenza;
-  if (!aperta) presenza = etichetta('seduta non ancora aperta');
-  else if (r.stato === 'presente') presenza = `${etichetta('presente di persona', 'stato-presente')}${r.oraIngresso ? ` dalle ${ora(r.oraIngresso)}` : ''}`;
-  else if (r.stato === 'delega') presenza = `${etichetta('rappresentato per delega', 'stato-delega')} da ${esc(r.delegato.nome)}${r.delegato.amministratore ? ' (amministratore)' : ''}`;
-  else presenza = etichetta(a.stato === 'chiusa' ? 'assente' : 'non presente', 'stato-respinto');
-  const delegaNonValida = r.delegato && !r.delegato.valida && aperta
-    ? `<p class="nota">Delega rilasciata a ${esc(r.delegato.nome)}, ma non conta: ${r.stato === 'presente' ? 'è presente di persona' : 'il delegato non è in sala'}.</p>` : '';
-  const ricevute = seduta.righe.filter((x) => x.delegato?.testa?.id === r.testa.id);
-  return `
-    <p><strong>Presenza:</strong> ${presenza}</p>${condivisa}${delegaNonValida}
-    ${r.delegato ? `<p><strong>Delega rilasciata a:</strong> ${esc(r.delegato.nome)}${r.delegato.esterno ? ' (esterno)' : ''}${r.delegato.delega?.scansione_path ? ' · scansione in archivio' : ''}</p>` : ''}
-    <p><strong>Deleghe ricevute:</strong> ${ricevute.length ? ricevute.map((x) => `${esc(x.testa.etichetta)}${x.delegato.valida ? '' : ' <span class="nota">(non valida)</span>'}`).join(', ') : 'nessuna'}</p>`;
+// → { anni: [{ esercizio, righe (le sue posizioni) }] dal più recente, ultimo: l'ultimo consuntivo, saldo: quello finale di quell'anno }
+function saldiPerAnno(dati, id) {
+  const posizioni = dati.posizioni.filter((p) => p.soggetto_id === id);
+  // il preventivo di un anno vale solo finché non c'è il consuntivo dello stesso anno
+  const conPosizioni = dati.esercizi.filter((e) => posizioni.some((p) => p.esercizio_id === e.id));
+  const anni = conPosizioni.filter((e) => e.tipo === 'consuntivo' || !conPosizioni.some((c) => c.tipo === 'consuntivo' && c.anno === e.anno))
+    .sort((a, b) => b.anno - a.anno).map((esercizio) => ({ esercizio, righe: posizioni.filter((p) => p.esercizio_id === esercizio.id) }));
+  const chiuso = anni.find((a) => a.esercizio.tipo === 'consuntivo');
+  return { anni, ultimo: chiuso?.esercizio ?? null, saldo: chiuso ? somma(chiuso.righe, 'saldo_finale') : null };
 }
 
-function votoSulPunto(r, p, voti, conMillesimi) {
-  if (p.tabella_id && !conMillesimi(r.testa, p.tabella_id)) return '<span class="nota">non vota (nessun millesimo nella tabella)</span>';
-  if (!p.votato_il) return '<span class="nota">non ancora votato</span>';
-  if (!(p.presenti_al_voto ?? []).includes(r.testa.id)) return etichetta('assente al voto');
-  const voto = voti.find((v) => v.punto_id === p.id && v.testa_id === r.testa.id)?.voto;
-  const tramite = r.stato === 'delega' ? ` <span class="nota">tramite ${esc(r.delegato.nome)}</span>` : '';
-  return voto ? `${etichetta(VOTI[voto][0], VOTI[voto][1])}${tramite}` : `<span class="nota">voto non espresso</span>${tramite}`;
+// Una riga per anno; con più unità la riga è il totale e si apre unità per unità.
+function tabellaSaldi(anni, unita) {
+  if (!anni.length) return '<p class="nota">Nessuna posizione contabile intestata.</p>';
+  const codici = new Map(unita.map((u) => [u.id, u.codice]));
+  const codice = (p) => codici.get(p.unita_id) ?? '';
+  const ruolo = (p) => (p.ruolo && p.ruolo !== 'proprietario' ? ` ${etichetta(RUOLI[p.ruolo] ?? p.ruolo)}` : '');
+  const chiusi = new Set();
+  const importi = (righe, consuntivo) => {
+    const [spese, prima, versato, finale] = ['totale_gestione', 'saldo_precedente', 'rate_versate', 'saldo_finale'].map((campo) => somma(righe, campo));
+    return `<td class="num ${segno(prima)}">${euro(prima)}</td><td class="num">${euro(spese)}</td><td class="num">${consuntivo ? euro(versato) : ''}</td>
+      <td class="num ${segno(finale)}"><strong>${euro(finale)}</strong></td>`;
+  };
+  const conPiuUnita = anni.some((a) => a.righe.length > 1);
+  return `<div class="scorri"><table class="tab-conti">
+      <thead><tr><th>Anno</th><th class="num">Saldo prima</th><th class="num">Spese</th><th class="num">Versato</th><th class="num">Saldo finale</th></tr></thead>
+      <tbody>${anni.map(({ esercizio: e, righe }) => {
+        const consuntivo = e.tipo === 'consuntivo';
+        const chiave = String(e.id);
+        const tasto = righe.length > 1 ? tastoApri(chiave, `Saldi ${e.anno} unità per unità`, chiusi) : conPiuUnita ? SENZA_TASTO : '';
+        return `<tr><td>${tasto} ${esc(e.anno)}${consuntivo ? '' : ' <span class="nota">prev.</span>'}${righe.length === 1 ? ruolo(righe[0]) : ''}</td>${importi(righe, consuntivo)}</tr>
+          ${righe.length > 1 ? [...righe].sort((a, b) => codice(a).localeCompare(codice(b), 'it', { numeric: true })).map((p) =>
+            `<tr ${rigaDi(chiave, chiusi)}><td class="rientro">${esc(codice(p))}${ruolo(p)}</td>${importi([p], consuntivo)}</tr>`).join('') : ''}`;
+      }).join('')}</tbody>
+    </table></div>
+    <p class="nota">Saldo negativo: da versare. Positivo: a credito.</p>`;
 }
 
 // Contatti del condomino, con il modulo per modificarli.
@@ -194,13 +160,12 @@ function contattiCondomino(stato, zona, soggetto) {
       soggetto.email && linkEmail(soggetto.email),
       soggetto.telefono && `tel. ${tel(soggetto.telefono)}`, soggetto.cellulare && `cell. ${tel(soggetto.cellulare)}`,
     ].filter(Boolean);
-    zona.innerHTML = `<h2>Contatti</h2>
-      <p>${voci.join(' · ') || '<span class="nota">Nessun contatto registrato.</span>'}
-        <button type="button" class="secondario" data-azione="modifica">Modifica</button></p>`;
+    zona.innerHTML = `<p>${voci.join(' · ') || '<span class="nota">Nessun contatto registrato.</span>'}
+      <button type="button" class="secondario" data-azione="modifica" aria-label="Modifica i contatti">Modifica</button></p>`;
   };
   const modulo = () => {
-    zona.innerHTML = `<h2>Contatti</h2>
-      <form class="modulo">
+    zona.innerHTML = `
+      <form class="modulo" aria-label="Contatti">
         <label>Email <input name="email" type="text" inputmode="email" placeholder="più indirizzi separati da virgola" value="${esc(soggetto.email ?? '')}"></label>
         <label>Telefono <input name="telefono" type="tel" value="${esc(soggetto.telefono ?? '')}"></label>
         <label>Cellulare <input name="cellulare" type="tel" value="${esc(soggetto.cellulare ?? '')}"></label>
