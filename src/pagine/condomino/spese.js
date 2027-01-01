@@ -133,7 +133,7 @@ function avvisi({ riparto, anno, archivio, finora }) {
   if (finora) testi.push(`Il ${esc(anno)} non è completo: qui ci sono solo i pagamenti registrati finora.`);
   if (riparto.nonRipartite.length) {
     testi.push(`Spese non ancora divise: ${soldi(Math.abs(riparto.totali.nonRipartite))}. Manca chi le paga, quindi non sono nella sua parte.${
-      archivio ? ` Si sistemano in <a href="#/contabilita/${esc(anno)}/pagamenti">Pagamenti</a>.` : ''}`);
+      archivio ? ` Si sistemano nella <a href="#/contabilita/${esc(anno)}/spese">Contabilità</a>.` : ''}`);
   }
   return testi.length ? `<p class="avviso">${testi.join(' ')}</p>` : '';
 }

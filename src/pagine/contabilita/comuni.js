@@ -16,6 +16,10 @@ export const colore = (centesimi) => segno(centesimi ?? 0);
 export const comeSpesa = (valore, inNegativo) => (valore === null || valore === undefined ? valore : inNegativo ? 0 - valore || 0 : valore);
 export const coloreSpesa = (delta) => (!delta ? '' : delta > 0 ? 'neg' : 'pos');
 
+// Un numero della fascia in cima alla pagina (.numeri): valore e nota sono già HTML.
+export const numero = (etichetta, valore, nota = '', classe = '') =>
+  `<div><span class="nota">${etichetta}</span><span class="valore ${classe}">${valore}</span>${nota ? `<span class="nota">${nota}</span>` : ''}</div>`;
+
 export const TIPI_ESERCIZIO = { consuntivo: 'Consuntivo', preventivo: 'Preventivo' };
 
 // Macro voci (i gruppi con il subtotale): si possono chiudere tutte, per vedere solo i subtotali, o una per una.

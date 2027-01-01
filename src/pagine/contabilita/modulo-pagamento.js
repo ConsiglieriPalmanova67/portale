@@ -1,5 +1,5 @@
-// Il modulo di un pagamento dell'archivio (scheda «Pagamenti»): dati, fornitura e chi paga. Solo HTML e lettura dei campi:
-// i controlli stanno in dati/pagamenti.js, il salvataggio in contabilita/pagamenti.js.
+// Il modulo di un pagamento dell'archivio (scheda «Spese»): dati, fornitura e chi paga. Solo HTML e lettura dei campi:
+// i controlli stanno in dati/pagamenti.js, il salvataggio in contabilita/spese.js.
 import { esc } from '../../ui/html.js';
 import { nomeFornitore, elencoFornitori } from '../../dati/fornitori.js';
 import { perCodice } from '../../dati/modello.js';

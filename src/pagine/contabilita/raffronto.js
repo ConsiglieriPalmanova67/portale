@@ -37,7 +37,7 @@ export function schedaRaffronto(ctx, contenitore) {
         <div class="riquadro"><span class="valore ${coloreSpesa(delta)}">${conSegno(delta)}</span><span class="nota">${delta > 0 ? 'spesi in più del previsto' : delta < 0 ? 'spesi in meno del previsto' : 'nessuna differenza'}</span></div>
       </div>
       <p class="avviso">Per il ${esc(anno.anno)} del consuntivo c'è solo il riparto per unità: il confronto si può fare sul totale, non voce per voce.
-        Il preventivo voce per voce si vede nella scheda <a href="#/contabilita/${esc(anno.anno)}/spese">Spese</a>, scegliendo «Preventivo».</p>`;
+        Il preventivo voce per voce si vede in <a href="#/contabilita/${esc(anno.anno)}/voci">Voce per voce</a>, scegliendo «Preventivo».</p>`;
     return;
   }
   const r = raffronto(dati.spese, dati.conti, anno.preventivo.id, anno.consuntivo.id);

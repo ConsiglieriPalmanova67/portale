@@ -1,0 +1,47 @@
+/* Contabilità: pagina a tutta larghezza, con i numeri in cima, una tabella grande e una colonna laterale stretta.
+   Le tabelle usano le regole di .tab-conti e .tab-conto in stili.css. */
+.pagina:has(.conti-pagina) { max-width: none; padding-top: 1rem; }
+.conti-pagina h2 { font-size: 1.05rem; margin: 0 0 0.45rem; }
+.conti-pagina :is(th, td) { padding: 0.4rem 0.65rem; }
+.conti-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; margin-bottom: 0.9rem; }
+.conti-testa .chi { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.25rem; }
+.conti-testa h1 { margin: 0; }
+.conti-testa .numeri:empty { display: none; }
+.conti-pagina .schede .a-destra { margin-left: auto; }
+
+.conti-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); gap: 1.25rem 1.5rem; align-items: start; }
+.conti-corpo > *, .conti-lato > *, .conti-patrimonio > *, .a-fianco > * { min-width: 0; }
+.conti-corpo .filtri { margin-top: 0; }
+.conti-lato { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.1rem 1.5rem; align-items: start; }
+.conti-lato h2 .nota { font-weight: 400; }
+/* il nome va a capo da solo, l'importo resta a destra sulla stessa riga */
+.conti-lato .righe-unita li { flex-wrap: nowrap; align-items: baseline; }
+.conti-lato .righe-unita li > :first-child { min-width: 0; }
+.conti-lato button.collegamento { min-height: 0; }
+/* sui portatili colonna laterale e celle più strette, così la tabella sta tutta nello schermo */
+@media (max-width: 95rem) {
+  .conti-corpo { grid-template-columns: minmax(0, 1fr) 16.5rem; column-gap: 1rem; }
+  .conti-lato { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+  .conti-pagina .tab-pagamenti :is(th, td) { padding-inline: 0.4rem; }
+}
+@media (max-width: 75rem) { .conti-corpo { grid-template-columns: minmax(0, 1fr); } }
+
+/* la freccia occupa sempre lo stesso spazio: i nomi restano in colonna anche dove non c'è niente da aprire */
+.conti-pagina .freccia { display: inline-block; width: 1.1rem; }
+.conti-pagina .tab-conti td.rientro { padding-left: 1.9rem; }
+.tab-pagamenti tr.sotto > td { font-size: 0.88rem; }
+.tab-pagamenti .dell-anno { font-weight: 650; }
+.tab-pagamenti tr.sotto > .dell-anno { font-weight: 500; }
+.conti-pagina tr.dettaglio > td { background: var(--riga); padding: 0.6rem 0.65rem 0.8rem 1.9rem; }
+.conti-pagina tr.dettaglio > td > p { margin: 0; }
+
+/* un centro di costo per colonna: i nomi vanno a capo, così le colonne restano strette */
+.tab-riparto th.mill { white-space: normal; min-width: 4.4rem; max-width: 7.5rem; font-size: 0.74rem; }
+.tab-riparto thead th { vertical-align: bottom; }
+.tab-riparto .voce { min-width: 13rem; }
+
+.conti-patrimonio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 38rem), 1fr)); gap: 1.25rem 1.5rem; align-items: start; }
+.a-fianco { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0.75rem 1rem; align-items: start; }
+.a-fianco h3 { margin-top: 0; }
+.conti-patrimonio input[type="search"] { flex: 1 1 14rem; min-width: 0; }
+.dettaglio .a-fianco { grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); }
